@@ -1432,10 +1432,6 @@ function bindSidebar(){
     });
   });
 
-  document.getElementById('logoutBtn').addEventListener('click', (e)=>{
-    e.preventDefault();
-    if(confirm('Are you sure you want to logout?')) showToast('Logged out');
-  });
 }
 
 /* ============================================================

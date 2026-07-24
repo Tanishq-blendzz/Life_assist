@@ -62,14 +62,15 @@ button{ font-family:inherit; }
 .sidebar{
   width:250px;
   flex-shrink:0;
-  background: var(--card);
-  border-right:1px solid var(--border);
+  background: var(--card, #ffffff);
+  border-right:1px solid var(--border, #e2e8f0);
   display:flex;
   flex-direction:column;
   padding:28px 20px;
   position:sticky;
   top:0;
   height:100vh;
+  z-index:100;
 }
 .brand{
   display:flex;
@@ -80,19 +81,21 @@ button{ font-family:inherit; }
 .brand-icon{
   width:40px; height:40px;
   border-radius:12px;
-  background: linear-gradient(135deg, var(--primary), #8B7CF0);
+  background: rgba(108,92,231,0.12);
   display:flex; align-items:center; justify-content:center;
-  color:#fff; font-size:18px;
-  box-shadow: 0 4px 12px rgba(108,93,211,.35);
+  font-size:20px;
+  flex-shrink:0;
 }
-.brand-name{ font-weight:800; font-size:17px; line-height:1.1; color: var(--text); }
-.brand-tag{ font-size:11.5px; color: var(--text-faint); margin-top:2px; }
+.brand-icon i{ color: #6C5CE7; }
+.brand-name{ font-family:'Plus Jakarta Sans', sans-serif; font-weight:800; font-size:17px; line-height:1.1; color: var(--text, #1e293b); }
+.brand-tag{ font-size:11.5px; color: var(--text-faint, #64748b); margin-top:2px; }
 .sidebar-close {
   margin-left: auto;
   border: none;
   background: none;
   font-size: 18px;
-  color: var(--text-soft);
+  color: var(--text-soft, #64748b);
+  cursor: pointer;
 }
 
 .side-nav{
@@ -107,56 +110,37 @@ button{ font-family:inherit; }
   gap:12px;
   padding:11px 14px;
   border-radius:12px;
-  color: var(--text-soft);
+  color: var(--text-soft, #64748b);
   font-size:14.5px;
   font-weight:500;
-  transition: background var(--transition), color var(--transition), transform var(--transition);
+  text-decoration:none;
+  transition: background var(--transition, 0.15s ease), color var(--transition, 0.15s ease), transform var(--transition, 0.15s ease);
 }
-.side-link i{ font-size:17px; width:20px; text-align:center; }
+.side-link i{ font-size:17px; width:20px; text-align:center; flex-shrink:0; }
 .side-link:hover{
-  background: var(--bg);
-  color: var(--text);
+  background: var(--bg, #f8fafc);
+  color: var(--text, #1e293b);
   transform: translateX(2px);
 }
 .side-link.active{
-  background: var(--primary);
-  color:#fff;
+  background: #6C5CE7;
+  color:#fff !important;
   font-weight:600;
-  box-shadow: 0 4px 12px rgba(108,93,211,.32);
+  box-shadow: 0 4px 12px rgba(108,92,231,.35);
 }
+.side-link.active i{ color:#fff !important; }
 .side-link.active:hover{ transform:none; }
 .side-link:focus-visible{
-  outline: 2px solid var(--primary);
+  outline: 2px solid #6C5CE7;
   outline-offset: 2px;
 }
 
 .sidebar-footer{
-  border-top:1px solid var(--border);
+  border-top:1px solid var(--border, #e2e8f0);
   padding-top:16px;
-  margin-top:16px;
+  margin-top:auto;
 }
-.profile-card {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 10px;
-  border-radius: 12px;
-  cursor: pointer;
-  transition: background var(--transition), color var(--transition), transform var(--transition);
-}
-.profile-card:hover { background: var(--bg); }
-.profile-avatar {
-  width: 38px;
-  height: 38px;
-  border-radius: 50%;
-  object-fit: cover;
-  flex-shrink: 0;
-}
-.profile-info { display: flex; flex-direction: column; }
-.profile-name { font-weight: 700; font-size: 13.5px; color: var(--text); }
-.profile-badge { font-size: 11px; color: var(--text-soft); display: flex; align-items: center; gap: 4px; }
-.profile-arrow { margin-left: auto; font-size: 12px; color: var(--text-faint); }
-.logout-btn {
+.logout-btn, .logout {
   width: 100%;
   display: flex;
   align-items: center;
@@ -165,13 +149,15 @@ button{ font-family:inherit; }
   border-radius: 12px;
   font-size: 14.5px;
   font-weight: 500;
-  color: #FF6B6B;
+  color: #E5484D;
   border: none;
-  background: none;
-  margin-top: 8px;
-  transition: background var(--transition), color var(--transition), transform var(--transition);
+  background: transparent;
+  cursor: pointer;
+  text-decoration: none;
+  transition: background var(--transition, 0.15s ease), color var(--transition, 0.15s ease), transform var(--transition, 0.15s ease);
 }
-.logout-btn:hover { background: #FFF0F0; color: #FF6B6B; transform: translateX(2px); }
+.logout-btn i, .logout i { font-size: 17px; width: 20px; text-align: center; }
+.logout-btn:hover, .logout:hover { background: #FEF2F2; color: #DC2626; transform: translateX(2px); }
 
 /* ============ MAIN ============ */
 .main-content{

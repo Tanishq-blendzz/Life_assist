@@ -38,6 +38,9 @@ class AuthService {
   logout() {
     localStorage.removeItem("access_token");
     localStorage.removeItem("user");
+    localStorage.removeItem("token");
+    localStorage.removeItem("fitness_token");
+    sessionStorage.clear();
     window.location.href = "login.html";
   }
 

@@ -136,15 +136,7 @@ document.addEventListener('DOMContentLoaded', () => {
     currentDateEl.textContent = todayStr;
   }
 
-  /* =========================================================
-     6. GLOBAL: Sidebar Logout Action
-     ========================================================= */
-  const logoutBtn = document.getElementById('logoutBtn');
-  if (logoutBtn) {
-    logoutBtn.addEventListener('click', () => {
-      showToast('Logout', 'You have been logged out successfully.');
-    });
-  }
+
 
 
   /* =========================================================
