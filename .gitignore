@@ -1,0 +1,14 @@
+.git_portable/
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+env/
+venv/
+ENV/
+.env
+.vscode/
+node_modules/
+.DS_Store
+backend/run.py
