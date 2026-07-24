@@ -1932,104 +1932,650 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     /* =========================================================
-       AI STUDY COACH PANEL (CHATBOT)
+       AI STUDY COACH PANEL (STUDY HUB AI)
        ========================================================= */
-    const coachThread = document.getElementById('coachThread');
-    const coachGreeting = document.getElementById('coachGreeting');
-    const coachQuickActions = document.getElementById('coachQuickActions');
-    const coachRecent = document.getElementById('coachRecent');
+    const StudyAI = {
+      conversations: [],
+      activeConversationId: null,
+      isGenerating: false,
+      activeTypingTimer: null,
+      TRIVIAL_GREETINGS: new Set([
+        "hi", "hello", "hey", "hii", "hiya", "yo",
+        "thanks", "thank you", "thanks!", "ty",
+        "ok", "okay", "k", "kk",
+        "yes", "yeah", "yep", "no", "nope",
+        "sure", "cool", "nice", "great", "good", "alright"
+      ]),
 
-    function openCoachThread() {
-      coachGreeting.style.display = 'none';
-      coachQuickActions.style.display = 'none';
-      coachRecent.style.display = 'none';
-      coachThread.style.display = 'flex';
-      restoreCoach();
-    }
+      async init() {
+        await this.loadConversations();
+        this.restoreActiveConversation();
+        this.setupListeners();
+        this.renderHistory();
+      },
 
-    function addChatBubble(who, text) {
-      const bubble = document.createElement('div');
-      bubble.className = 'chat-bubble ' + who;
-      bubble.textContent = text;
-      coachThread.appendChild(bubble);
-      coachThread.scrollIntoView({ behavior: 'smooth', block: 'end' });
-      const coachBody = document.getElementById('coachBody');
-      if (coachBody) coachBody.scrollTop = coachBody.scrollHeight;
-    }
+      async loadConversations() {
+        try {
+          const { aiService } = await import('./services/ai.js');
+          const dbConvs = await aiService.getConversations('study');
+          if (Array.isArray(dbConvs) && dbConvs.length > 0) {
+            this.conversations = dbConvs.map(c => this.normalizeBackendConversation(c));
+            this.saveLocalConversations();
+            return;
+          }
+          if (Array.isArray(dbConvs)) {
+            this.conversations = [];
+            return;
+          }
+        } catch (e) {
+          console.error("[StudyAI] Backend fetch failed, using local cache fallback:", e);
+        }
+        this.conversations = this.readLocalConversations();
+      },
 
-    const actionPrompts = {
-      explain: 'Explain the most complex topic in my subjects list.',
-      quiz: 'Generate a 5-question multiple choice quiz on my recent subjects.',
-      flashcards: 'Create 5 flashcards for active recall study.',
-      summarize: 'Summarize my study guide and notes.',
-      plan: 'Create a highly optimized 7-day study plan.'
+      normalizeBackendConversation(c) {
+        return {
+          id: c.id,
+          title: c.title || "New Study Chat",
+          updatedAt: c.updated_at ? new Date(c.updated_at).getTime() : Date.now(),
+          messages: (c.messages || []).map(m => ({
+            sender: m.sender === 'user' ? 'user' : 'ai',
+            text: m.content
+          }))
+        };
+      },
+
+      readLocalConversations() {
+        const raw = localStorage.getItem('lifeassist_studyAiConversations');
+        if (raw) {
+          try { return JSON.parse(raw); } catch (e) {}
+        }
+        return [];
+      },
+
+      saveLocalConversations() {
+        localStorage.setItem('lifeassist_studyAiConversations', JSON.stringify(this.conversations));
+      },
+
+      restoreActiveConversation() {
+        const savedId = localStorage.getItem('lifeassist_studyAiActiveId');
+        if (savedId && this.conversations.some(c => c.id === savedId)) {
+          this.selectChat(savedId);
+        } else if (this.conversations.length > 0) {
+          this.selectChat(this.conversations[0].id);
+        }
+      },
+
+      saveActiveConversationId(id) {
+        if (id) {
+          localStorage.setItem('lifeassist_studyAiActiveId', id);
+        } else {
+          localStorage.removeItem('lifeassist_studyAiActiveId');
+        }
+      },
+
+      setupListeners() {
+        document.getElementById('studyNewChatBtn')?.addEventListener('click', () => this.startNewChat());
+        document.getElementById('studyHeaderNewChatBtn')?.addEventListener('click', () => this.startNewChat());
+
+        document.getElementById('studyHistorySearch')?.addEventListener('input', (e) => {
+          const q = e.target.value.toLowerCase().trim();
+          this.renderHistory(q);
+        });
+
+        document.getElementById('coachSendBtn')?.addEventListener('click', () => this.handleSendMessage());
+
+        document.getElementById('coachInput')?.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter' && !e.shiftKey) {
+            e.preventDefault();
+            this.handleSendMessage();
+          }
+        });
+
+        document.getElementById('coachQuickActions')?.addEventListener('click', (e) => {
+          const card = e.target.closest('.coach-action-card');
+          if (!card) return;
+          const action = card.dataset.action;
+          const actionPrompts = {
+            explain: 'Explain the most complex topic in my study list with clear examples.',
+            quiz: 'Generate a 5-question multiple choice quiz with answers on my study subjects.',
+            flashcards: 'Create 5 flashcards (Question & Answer) for active recall revision.',
+            summarize: 'Summarize key concepts and notes for efficient revision.',
+            plan: 'Create a 7-day optimized study and revision plan.'
+          };
+          const text = actionPrompts[action] || 'How can I help you with your studies today?';
+          this.sendDirectMessage(text);
+        });
+
+        document.getElementById('viewAllChatsBtn')?.addEventListener('click', () => {
+          if (typeof showToast === 'function') {
+            showToast('AI Coach', 'Opening full AI Coach workspace...');
+          }
+          window.location.href = 'ai-coach.html';
+        });
+
+        document.getElementById('aiGeneratePlanBtn')?.addEventListener('click', () => {
+          if (typeof restoreCoach === 'function') restoreCoach();
+          this.sendDirectMessage("Create a 7-day study plan based on my subjects.");
+        });
+
+        document.getElementById('startMockTestBtn')?.addEventListener('click', () => {
+          if (typeof restoreCoach === 'function') restoreCoach();
+          this.sendDirectMessage("Generate an AI Mock Test with 5 questions based on my subjects.");
+        });
+      },
+
+      async startNewChat() {
+        this.activeConversationId = null;
+        this.saveActiveConversationId(null);
+
+        try {
+          const { aiService } = await import('./services/ai.js');
+          const newConv = await aiService.createConversation('study', 'New Study Chat');
+          if (newConv && newConv.id) {
+            const convObj = {
+              id: newConv.id,
+              title: newConv.title || 'New Study Chat',
+              updatedAt: Date.now(),
+              messages: []
+            };
+            this.conversations.unshift(convObj);
+            this.activeConversationId = newConv.id;
+            this.saveActiveConversationId(newConv.id);
+          }
+        } catch (e) {
+          const newId = 'study_chat_' + Math.random().toString(36).slice(2, 9);
+          this.conversations.unshift({
+            id: newId,
+            title: 'New Study Chat',
+            updatedAt: Date.now(),
+            messages: []
+          });
+          this.activeConversationId = newId;
+          this.saveActiveConversationId(newId);
+        }
+
+        const thread = document.getElementById('coachThread');
+        if (thread) {
+          thread.classList.add('hidden');
+          thread.innerHTML = '';
+        }
+        document.getElementById('coachGreeting')?.classList.remove('hidden');
+        document.getElementById('coachQuickActions')?.classList.remove('hidden');
+
+        const input = document.getElementById('coachInput');
+        if (input) input.value = '';
+
+        this.renderHistory();
+      },
+
+      renderHistory(filterQuery = '') {
+        const container = document.getElementById('studyConversationsList');
+        if (!container) return;
+
+        let items = this.conversations.slice().sort((a, b) => b.updatedAt - a.updatedAt);
+        if (filterQuery) {
+          items = items.filter(c => c.title.toLowerCase().includes(filterQuery));
+        }
+
+        if (items.length === 0) {
+          container.innerHTML = '<div class="history-empty">No previous study chats</div>';
+          return;
+        }
+
+        container.innerHTML = items.map(c => {
+          const activeClass = c.id === this.activeConversationId ? 'active' : '';
+          const dateText = this.formatChatDate(c.updatedAt);
+          return `
+            <div class="study-history-item ${activeClass}" data-chat-id="${c.id}">
+              <i class="bi bi-journal-text"></i>
+              <div class="history-details">
+                <strong class="history-title-text">${this.escapeHtml(c.title)}</strong>
+                <span>${dateText}</span>
+              </div>
+              <div class="history-item-actions">
+                <button type="button" class="history-action-btn edit-chat-btn" data-edit-id="${c.id}" title="Rename"><i class="bi bi-pencil"></i></button>
+                <button type="button" class="history-action-btn delete-chat-btn" data-delete-id="${c.id}" title="Delete"><i class="bi bi-trash3"></i></button>
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        container.querySelectorAll('.study-history-item').forEach(item => {
+          item.addEventListener('click', (e) => {
+            if (e.target.closest('.delete-chat-btn')) {
+              e.stopPropagation();
+              const cid = e.target.closest('.delete-chat-btn').dataset.deleteId;
+              this.deleteChat(cid);
+              return;
+            }
+            if (e.target.closest('.edit-chat-btn')) {
+              e.stopPropagation();
+              const cid = e.target.closest('.edit-chat-btn').dataset.editId;
+              this.renameChat(cid);
+              return;
+            }
+            const cid = item.dataset.chatId;
+            this.selectChat(cid);
+          });
+        });
+      },
+
+      async selectChat(conversationId) {
+        this.activeConversationId = conversationId;
+        this.saveActiveConversationId(conversationId);
+
+        let con = this.conversations.find(c => c.id === conversationId);
+        if (con && (!con.messages || con.messages.length === 0)) {
+          try {
+            const { aiService } = await import('./services/ai.js');
+            const fullConv = await aiService.getConversation(conversationId);
+            if (fullConv && fullConv.messages) {
+              con.messages = fullConv.messages.map(m => ({
+                sender: m.sender === 'user' ? 'user' : 'ai',
+                text: m.content
+              }));
+            }
+          } catch (e) {
+            console.error('[StudyAI] Failed to fetch conversation messages:', e);
+          }
+        }
+
+        if (!con) return;
+
+        if (con.messages && con.messages.length > 0) {
+          document.getElementById('coachGreeting')?.classList.add('hidden');
+          document.getElementById('coachQuickActions')?.classList.add('hidden');
+          const thread = document.getElementById('coachThread');
+          thread?.classList.remove('hidden');
+          this.renderMessages(con.messages);
+        } else {
+          document.getElementById('coachGreeting')?.classList.remove('hidden');
+          document.getElementById('coachQuickActions')?.classList.remove('hidden');
+          const thread = document.getElementById('coachThread');
+          thread?.classList.add('hidden');
+        }
+
+        this.renderHistory();
+        this.scrollToBottom();
+      },
+
+      async renameChat(conversationId) {
+        const con = this.conversations.find(c => c.id === conversationId);
+        if (!con) return;
+        const newTitle = prompt("Rename conversation:", con.title);
+        if (newTitle && newTitle.trim()) {
+          con.title = newTitle.trim();
+          try {
+            const { aiService } = await import('./services/ai.js');
+            await aiService.renameConversation(conversationId, con.title);
+          } catch (e) {
+            console.error('[StudyAI] Rename failed on server:', e);
+          }
+          this.saveLocalConversations();
+          this.renderHistory();
+        }
+      },
+
+      async deleteChat(conversationId) {
+        try {
+          const { aiService } = await import('./services/ai.js');
+          await aiService.deleteConversation(conversationId);
+        } catch (e) {
+          console.error('[StudyAI] Delete failed on server:', e);
+        }
+        this.conversations = this.conversations.filter(c => c.id !== conversationId);
+        this.saveLocalConversations();
+        if (this.activeConversationId === conversationId) {
+          if (this.conversations.length > 0) {
+            this.selectChat(this.conversations[0].id);
+          } else {
+            this.startNewChat();
+          }
+        } else {
+          this.renderHistory();
+        }
+        if (typeof showToast === 'function') {
+          showToast("Study Hub AI", "Conversation deleted");
+        }
+      },
+
+      renderMessages(messages) {
+        const thread = document.getElementById('coachThread');
+        if (!thread) return;
+
+        thread.innerHTML = messages.map((m, idx) => {
+          const isAi = m.sender === 'ai';
+          const avatarHTML = isAi ? '<div class="bot-avatar"><i class="bi bi-robot"></i></div>' : '<div class="user-avatar"><i class="bi bi-person-fill"></i></div>';
+          const msgClass = isAi ? 'ai-msg' : 'user-msg';
+          const parsedText = this.parseMarkdown(m.text);
+
+          const actionButtonsHTML = isAi ? `
+            <div class="msg-actions">
+              <button type="button" class="msg-action-btn btn-copy-msg" data-msg-idx="${idx}"><i class="bi bi-clipboard"></i> Copy</button>
+              <button type="button" class="msg-action-btn btn-vote-up"><i class="bi bi-hand-thumbs-up"></i></button>
+              <button type="button" class="msg-action-btn btn-vote-down"><i class="bi bi-hand-thumbs-down"></i></button>
+            </div>
+          ` : '';
+
+          return `
+            <div class="chat-msg ${msgClass}">
+              ${avatarHTML}
+              <div class="msg-bubble">
+                <div class="msg-text-body">${parsedText}</div>
+                ${actionButtonsHTML}
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        this.enhanceRenderedContent(thread);
+
+        thread.querySelectorAll('.btn-copy-msg').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const midx = parseInt(btn.dataset.msgIdx, 10);
+            const text = messages[midx]?.text || '';
+            navigator.clipboard.writeText(text).then(() => {
+              if (typeof showToast === 'function') {
+                showToast("Copied", "Message copied to clipboard!");
+              }
+            });
+          });
+        });
+      },
+
+      handleSendMessage() {
+        if (this.isGenerating) return;
+        const input = document.getElementById('coachInput');
+        if (!input) return;
+        const text = input.value.trim();
+        if (!text) return;
+        input.value = '';
+        this.sendDirectMessage(text);
+      },
+
+      async sendDirectMessage(text) {
+        if (this.isGenerating) return;
+        if (typeof restoreCoach === 'function') restoreCoach();
+
+        const lowerText = text.toLowerCase().trim();
+        const isTrivial = this.TRIVIAL_GREETINGS.has(lowerText);
+
+        // Duplicate prevention: continue existing active conversation for trivial follow-ups/greetings
+        if (!this.activeConversationId) {
+          if (this.conversations.length > 0 && isTrivial) {
+            this.activeConversationId = this.conversations[0].id;
+            this.saveActiveConversationId(this.activeConversationId);
+          } else {
+            try {
+              const { aiService } = await import('./services/ai.js');
+              const titleGen = text.length > 25 ? text.slice(0, 25) + '...' : text;
+              const newConv = await aiService.createConversation('study', titleGen);
+              this.activeConversationId = newConv.id;
+              this.saveActiveConversationId(newConv.id);
+              this.conversations.unshift({
+                id: newConv.id,
+                title: newConv.title || titleGen,
+                updatedAt: Date.now(),
+                messages: []
+              });
+            } catch (e) {
+              const newId = 'study_chat_' + Math.random().toString(36).slice(2, 9);
+              this.activeConversationId = newId;
+              this.saveActiveConversationId(newId);
+              this.conversations.unshift({
+                id: newId,
+                title: text.slice(0, 25) + '...',
+                updatedAt: Date.now(),
+                messages: []
+              });
+            }
+          }
+        }
+
+        const con = this.conversations.find(c => c.id === this.activeConversationId);
+        if (!con) return;
+
+        document.getElementById('coachGreeting')?.classList.add('hidden');
+        document.getElementById('coachQuickActions')?.classList.add('hidden');
+        const thread = document.getElementById('coachThread');
+        thread?.classList.remove('hidden');
+
+        con.messages.push({ sender: 'user', text: text });
+        con.updatedAt = Date.now();
+        this.saveLocalConversations();
+        this.renderMessages(con.messages);
+        this.renderHistory();
+        this.scrollToBottom();
+
+        this.setGeneratingState(true);
+
+        const thinkingBubble = document.createElement('div');
+        thinkingBubble.className = 'chat-msg ai-msg thinking-msg';
+        thinkingBubble.id = 'studyAiThinkingBubble';
+        thinkingBubble.innerHTML = `
+          <div class="bot-avatar"><i class="bi bi-robot"></i></div>
+          <div class="msg-bubble">
+            <div class="d-flex align-items-center gap-2">
+              <span class="spinner-border spinner-border-sm text-purple" role="status"></span>
+              <span class="thinking-text" style="font-size:12.5px; font-weight:600; color:var(--purple);">AI is Thinking...</span>
+            </div>
+          </div>
+        `;
+        thread.appendChild(thinkingBubble);
+        this.scrollToBottom();
+
+        let fullReply = "";
+        try {
+          const { aiService } = await import('./services/ai.js');
+          const apiRes = await aiService.sendMessageToConversation(this.activeConversationId, text);
+          if (apiRes && apiRes.reply) {
+            fullReply = apiRes.reply;
+            if (apiRes.conversation_title) con.title = apiRes.conversation_title;
+          } else {
+            fullReply = this.generateStudyBotResponse(text);
+          }
+        } catch (err) {
+          console.warn("[StudyAI] Backend chat failed, using fallback:", err);
+          const friendlyMsg = this.getFriendlyErrorMessage(err);
+          fullReply = this.generateStudyBotResponse(text);
+          if (typeof showToast === 'function') {
+            showToast("Notice", friendlyMsg);
+          }
+        }
+
+        thinkingBubble.remove();
+        await this.streamTypingResponse(con, fullReply);
+      },
+
+      setGeneratingState(isGenerating) {
+        this.isGenerating = isGenerating;
+        const btnSend = document.getElementById('coachSendBtn');
+        const chatInput = document.getElementById('coachInput');
+
+        if (btnSend) {
+          if (isGenerating) {
+            btnSend.disabled = true;
+            btnSend.innerHTML = '<span class="spinner-border spinner-border-sm"></span>';
+          } else {
+            btnSend.disabled = false;
+            btnSend.innerHTML = '<i class="bi bi-send-fill"></i>';
+          }
+        }
+
+        if (chatInput) {
+          chatInput.disabled = isGenerating;
+        }
+      },
+
+      async streamTypingResponse(con, fullText) {
+        const thread = document.getElementById('coachThread');
+        if (!thread) return;
+
+        const aiMsgEl = document.createElement('div');
+        aiMsgEl.className = 'chat-msg ai-msg';
+        aiMsgEl.innerHTML = `
+          <div class="bot-avatar"><i class="bi bi-robot"></i></div>
+          <div class="msg-bubble">
+            <div class="msg-text-body"></div>
+          </div>
+        `;
+        thread.appendChild(aiMsgEl);
+
+        const bodyEl = aiMsgEl.querySelector('.msg-text-body');
+        const words = fullText.split(' ');
+        let currentIdx = 0;
+        let currentText = '';
+
+        return new Promise((resolve) => {
+          this.activeTypingTimer = setInterval(() => {
+            if (currentIdx < words.length) {
+              const nextChunk = words.slice(currentIdx, currentIdx + 3).join(' ');
+              currentText += (currentIdx > 0 ? ' ' : '') + nextChunk;
+              currentIdx += 3;
+              bodyEl.innerHTML = this.parseMarkdown(currentText);
+              this.enhanceRenderedContent(aiMsgEl);
+              this.scrollToBottom();
+            } else {
+              clearInterval(this.activeTypingTimer);
+              this.activeTypingTimer = null;
+              con.messages.push({ sender: 'ai', text: fullText });
+              con.updatedAt = Date.now();
+              this.saveLocalConversations();
+              this.renderMessages(con.messages);
+              this.renderHistory();
+              this.setGeneratingState(false);
+              this.scrollToBottom();
+              resolve();
+            }
+          }, 40);
+        });
+      },
+
+      generateStudyBotResponse(query) {
+        const q = query.toLowerCase();
+
+        if (q.includes('explain') || q.includes('topic') || q.includes('concept') || q.includes('dbms') || q.includes('normalization')) {
+          return `### 📚 Concept Explanation: Database Normalization\n\nNormalization is the systematic approach of decomposing tables to eliminate data redundancy and anomalies.\n\n* **1NF**: Ensure atomic values in each column.\n* **2NF**: Meet 1NF & remove partial dependencies.\n* **3NF**: Meet 2NF & remove transitive dependencies.\n* **BCNF**: Strict 3NF where every determinant is a candidate key.`;
+        }
+
+        if (q.includes('quiz') || q.includes('mcq') || q.includes('questions')) {
+          return `### 📝 Study Quiz (Active Recall)\n\n**Q1. Which normal form handles transitive dependencies?**\n- A) 1NF\n- B) 2NF\n- C) **3NF** *(Correct)*\n- D) BCNF\n\n**Q2. What is a primary key constraint?**\n- Uniquely identifies each record in a table and cannot contain NULL values.`;
+        }
+
+        if (q.includes('flashcard') || q.includes('flash card') || q.includes('recall')) {
+          return `### 🎴 Study Flashcards\n\n**Front**: What is ACID in DBMS?\n**Back**: Atomicity, Consistency, Isolation, Durability.\n\n**Front**: What is an Index?\n**Back**: A data structure that improves the speed of data retrieval operations.`;
+        }
+
+        if (q.includes('plan') || q.includes('revision') || q.includes('schedule') || q.includes('exam')) {
+          return `### 🗓️ Revision Roadmap\n\n1. **Active Recall**: 30 mins self-testing on weak topics.\n2. **Spaced Repetition**: Re-visit DBMS & OS notes.\n3. **Practice**: Solve 10 previous year questions.`;
+        }
+
+        return `🤖 **Hello! I'm your AI Study Coach.**\n\nI'm ready to help you with:\n- **Topic Explanations** & Summaries\n- **Quizzes & Flashcards**\n- **Coding & Exam Prep**\n- **Study & Revision Schedules**\n\nWhat topic are we working on today?`;
+      },
+
+      parseMarkdown(text) {
+        if (!text) return "";
+        if (typeof window.marked !== "undefined") {
+          try {
+            const rawHtml = window.marked.parse(text, { breaks: true, gfm: true });
+            return typeof window.DOMPurify !== "undefined"
+              ? window.DOMPurify.sanitize(rawHtml, { ADD_ATTR: ["target"] })
+              : rawHtml;
+          } catch (error) {
+            console.error("[StudyAI] Markdown parsing failed:", error);
+          }
+        }
+        return this.escapeHtml(text).replace(/\n/g, "<br>");
+      },
+
+      enhanceRenderedContent(root) {
+        root.querySelectorAll("pre code").forEach((codeEl) => {
+          const preEl = codeEl.parentElement;
+          if (!preEl || preEl.dataset.enhanced) return;
+          preEl.dataset.enhanced = "true";
+
+          const languageMatch = codeEl.className.match(/language-(\w+)/);
+          const language = languageMatch ? languageMatch[1] : "code";
+
+          const wrapper = document.createElement("div");
+          wrapper.className = "code-block-wrapper";
+
+          const header = document.createElement("div");
+          header.className = "code-block-header";
+          header.innerHTML = `
+            <span class="code-block-lang">${this.escapeHtml(language)}</span>
+            <button type="button" class="code-copy-btn"><i class="bi bi-clipboard"></i> Copy</button>
+          `;
+
+          preEl.parentElement.insertBefore(wrapper, preEl);
+          wrapper.appendChild(header);
+          wrapper.appendChild(preEl);
+
+          header.querySelector(".code-copy-btn").addEventListener("click", (e) => {
+            const btn = e.currentTarget;
+            navigator.clipboard.writeText(codeEl.textContent).then(() => {
+              const original = btn.innerHTML;
+              btn.innerHTML = '<i class="bi bi-check2"></i> Copied';
+              setTimeout(() => (btn.innerHTML = original), 1500);
+            });
+          });
+        });
+
+        root.querySelectorAll("table").forEach((table) => {
+          if (table.parentElement.classList.contains("table-scroll-wrapper")) return;
+          const wrapper = document.createElement("div");
+          wrapper.className = "table-scroll-wrapper";
+          table.parentElement.insertBefore(wrapper, table);
+          wrapper.appendChild(table);
+        });
+
+        root.querySelectorAll("a[href]").forEach((a) => {
+          a.setAttribute("target", "_blank");
+          a.setAttribute("rel", "noopener noreferrer");
+        });
+      },
+
+      escapeHtml(str) {
+        const div = document.createElement("div");
+        div.textContent = str;
+        return div.innerHTML;
+      },
+
+      getFriendlyErrorMessage(error) {
+        const message = (error && error.message) || "";
+        if (message.includes("Failed to fetch") || message.includes("NetworkError") || error instanceof TypeError) {
+          return "We couldn't reach the AI service. Showing study suggestions locally.";
+        }
+        if (message.includes("Unauthorized")) {
+          return "Your session expired. Please log in again.";
+        }
+        return "Something went wrong while contacting the AI Study Assistant. Please try again.";
+      },
+
+      formatChatDate(timestamp) {
+        const date = new Date(timestamp);
+        const today = new Date();
+        const diffTime = Math.abs(today - date);
+        const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+        if (diffDays <= 1) {
+          return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        } else if (diffDays === 2) {
+          return 'Yesterday';
+        } else {
+          return date.toLocaleDateString([], { day: 'numeric', month: 'short' });
+        }
+      },
+
+      scrollToBottom() {
+        const coachBody = document.getElementById('coachBody');
+        if (coachBody) {
+          coachBody.scrollTo({ top: coachBody.scrollHeight, behavior: 'smooth' });
+        }
+      }
     };
 
-    async function triggerAiResponse(message, action = "general") {
-      openCoachThread();
-
-      const typingEl = document.createElement('div');
-      typingEl.className = 'chat-bubble bot typing-indicator-bubble';
-      typingEl.innerHTML = '<span class="dot"></span><span class="dot"></span><span class="dot"></span>';
-      coachThread.appendChild(typingEl);
-      coachThread.scrollIntoView({ behavior: 'smooth', block: 'end' });
-
-      try {
-        const { aiService } = await import('./services/ai.js');
-        const res = await aiService.chat('study', message, action);
-        typingEl.remove();
-        addChatBubble('bot', res.reply || res.response || "No response received from Study Hub AI.");
-      } catch (err) {
-        typingEl.remove();
-        console.error(err);
-        addChatBubble('bot', "I'm having trouble connecting. Make sure the backend server is running.");
-      }
-    }
-
-    if (coachQuickActions) {
-      coachQuickActions.addEventListener('click', async (e) => {
-        const card = e.target.closest('.coach-action-card');
-        if (!card) return;
-        const action = card.dataset.action;
-        const label = card.querySelector('.coach-action-title')?.textContent || action;
-        addChatBubble('user', label);
-        await triggerAiResponse(actionPrompts[action] || 'How can I help?', action);
-      });
-    }
-
-    if (coachRecent) {
-      coachRecent.addEventListener('click', async (e) => {
-        const item = e.target.closest('.coach-recent-item');
-        if (!item) return;
-        const text = item.dataset.chat;
-        addChatBubble('user', text);
-        await triggerAiResponse(text);
-      });
-    }
-
-    document.getElementById('viewAllChatsBtn').addEventListener('click', () => {
-      showToast('AI Coach', 'Opening full chat history...');
-      window.location.href = 'ai-coach.html';
-    });
-
-    document.getElementById('coachSendBtn').addEventListener('click', sendCoachMessage);
-    document.getElementById('coachInput').addEventListener('keydown', (e) => {
-      if (e.key === 'Enter') sendCoachMessage();
-    });
-
-    async function sendCoachMessage() {
-      const input = document.getElementById('coachInput');
-      const text = input.value.trim();
-      if (!text) return;
-      addChatBubble('user', text);
-      input.value = '';
-      await triggerAiResponse(text);
-    }
-
-    document.getElementById('aiGeneratePlanBtn').addEventListener('click', async () => {
-      showToast('AI Generate Plan', 'Your AI Study Coach is preparing a plan.');
-      await triggerAiResponse("Create a 7-day study plan based on my subjects.");
-    });
+    StudyAI.init();
 
     /* =========================================================
        AI STUDY COACH MINIMIZE & DRAGGABLE FLOATING ICON

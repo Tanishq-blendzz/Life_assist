@@ -1,6 +1,10 @@
 /**
  * LifeAssist AI — AI Agent Service
- * Handles fetching agent configurations, sending chat messages, and persisting multi-module conversation history.
+ * Handles fetching agent configurations, sending chat messages, and persisting
+ * multi-module conversation history against the backend.
+ *
+ * Every method here mirrors a backend endpoint 1:1 — no shape changes were
+ * made so this stays a drop-in replacement for the existing API contract.
  */
 
 import { apiService } from "../utils/api.js";
@@ -19,7 +23,7 @@ class AiService {
   }
 
   /**
-   * Single message endpoint.
+   * Single message endpoint (stateless — no conversation persistence).
    */
   async chat(mode, message, action = "general") {
     try {
@@ -35,7 +39,10 @@ class AiService {
   }
 
   /**
-   * Fetches saved conversations from SQLite for a specific module ('coach', 'journal', 'study', 'nutrition').
+   * Fetches saved conversations from the backend for a specific module
+   * ('coach', 'journal', 'study', 'nutrition'). Returns an empty array
+   * (rather than throwing) so callers can safely fall back to local
+   * storage without extra try/catch boilerplate at every call site.
    */
   async getConversations(module = "coach") {
     try {
@@ -47,7 +54,7 @@ class AiService {
   }
 
   /**
-   * Creates a new conversation record in DB.
+   * Creates a new conversation record in the database.
    */
   async createConversation(module = "coach", title = "New Chat") {
     try {
@@ -59,7 +66,7 @@ class AiService {
   }
 
   /**
-   * Gets conversation details and messages.
+   * Gets full conversation details, including messages.
    */
   async getConversation(conversationId) {
     try {
@@ -95,7 +102,8 @@ class AiService {
   }
 
   /**
-   * Sends user message to active conversation and receives AI reply.
+   * Sends a user message to an existing conversation and receives the AI reply.
+   * Expected response shape: { reply: string, conversation_title?: string }
    */
   async sendMessageToConversation(conversationId, content) {
     try {

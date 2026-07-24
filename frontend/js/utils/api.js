@@ -2,6 +2,10 @@
  * LifeAssist AI — Global API Client Wrapper
  * Handles base URL resolution, headers, automatic JWT authentication,
  * JSON serialization, and automatic 401 unauthorized handling.
+ *
+ * NOTE: This file intentionally keeps its public method signatures
+ * (get/post/put/delete) unchanged so every existing caller — including
+ * services/ai.js — keeps working without modification.
  */
 
 const API_BASE_URL = "http://localhost:8000";
@@ -20,10 +24,14 @@ class ApiService {
 
   /**
    * Generic request handler with error & 401 interceptor.
+   * Technical failures are always logged to the console; callers are
+   * responsible for surfacing a user-friendly message (see
+   * AICoach.getFriendlyErrorMessage for an example) — this wrapper never
+   * shows raw error text to the end user itself.
    */
   async request(endpoint, options = {}) {
     const url = endpoint.startsWith("http") ? endpoint : `${this.baseUrl}${endpoint}`;
-    
+
     // Default headers
     const headers = {
       "Content-Type": "application/json",
@@ -41,43 +49,52 @@ class ApiService {
       headers,
     };
 
+    let response;
     try {
-      const response = await fetch(url, config);
-
-      // Handle 401 Unauthorized globally
-      if (response.status === 401) {
-        console.warn("[API] 401 Unauthorized detected. Logging out...");
-        localStorage.removeItem("access_token");
-        localStorage.removeItem("user");
-        
-        // Prevent infinite redirect loops if already on login or register pages
-        const currentPath = window.location.pathname;
-        if (!currentPath.includes("login.html") && !currentPath.includes("register.html")) {
-          window.location.href = "login.html";
-        }
-        throw new Error("Unauthorized - Please log in again.");
-      }
-
-      let data;
-      const contentType = response.headers.get("content-type");
-      if (contentType && contentType.includes("application/json")) {
-        data = await response.json();
-      } else {
-        data = await response.text();
-      }
-
-      if (!response.ok) {
-        const errorMessage = (data && data.detail) 
-          ? (typeof data.detail === "string" ? data.detail : JSON.stringify(data.detail))
-          : `HTTP Error ${response.status}`;
-        throw new Error(errorMessage);
-      }
-
-      return data;
-    } catch (error) {
-      console.error(`[API Error] ${endpoint}:`, error.message);
-      throw error;
+      response = await fetch(url, config);
+    } catch (networkError) {
+      // fetch() itself throws (offline, DNS failure, CORS, server down, etc.)
+      // Log the technical detail, but re-throw a normalized, low-noise error
+      // so callers can reliably detect "the network/server is unreachable"
+      // without pattern-matching on browser-specific wording.
+      console.error(`[API Error] ${endpoint}: request could not be sent —`, networkError);
+      throw new Error("Failed to fetch");
     }
+
+    // Handle 401 Unauthorized globally
+    if (response.status === 401) {
+      console.warn("[API] 401 Unauthorized detected. Logging out...");
+      localStorage.removeItem("access_token");
+      localStorage.removeItem("user");
+
+      // Prevent infinite redirect loops if already on login or register pages
+      const currentPath = window.location.pathname;
+      if (!currentPath.includes("login.html") && !currentPath.includes("register.html")) {
+        window.location.href = "login.html";
+      }
+      throw new Error("Unauthorized - Please log in again.");
+    }
+
+    let data;
+    try {
+      const contentType = response.headers.get("content-type");
+      data = contentType && contentType.includes("application/json")
+        ? await response.json()
+        : await response.text();
+    } catch (parseError) {
+      console.error(`[API Error] ${endpoint}: failed to parse response body —`, parseError);
+      throw new Error("Received an unexpected response from the server.");
+    }
+
+    if (!response.ok) {
+      const errorMessage = (data && data.detail)
+        ? (typeof data.detail === "string" ? data.detail : JSON.stringify(data.detail))
+        : `HTTP Error ${response.status}`;
+      console.error(`[API Error] ${endpoint}: ${errorMessage}`);
+      throw new Error(errorMessage);
+    }
+
+    return data;
   }
 
   get(endpoint, headers = {}) {
