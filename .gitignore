@@ -11,4 +11,3 @@ ENV/
 .vscode/
 node_modules/
 .DS_Store
-backend/run.py
