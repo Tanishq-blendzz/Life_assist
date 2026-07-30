@@ -5,6 +5,10 @@
 (function(){
 "use strict";
 
+/* Shared backend base URL — override via window.API_BASE_URL if api.js is loaded first */
+const API_BASE = (typeof window !== 'undefined' && window.API_BASE_URL) || "http://127.0.0.1:8000";
+
+
 /* ---------------------------------------------------------
    1. FOOD DATABASE  (per stated unit)
 --------------------------------------------------------- */
@@ -83,9 +87,10 @@ function save(key, val){
 function syncToCentralStore() {
   if (typeof window.StateManager !== 'undefined') {
     try {
-      const totals = typeof getTodayTotals === 'function' ? getTodayTotals() : { cal: 0, protein: 0, carbs: 0, fat: 0 };
-      const waterVal = typeof getTodayWater === 'function' ? getTodayWater() : 0;
+      const totals = totalsForDate(todayKey());
+      const waterVal = waterByDate[todayKey()] || 0;
       const waterLiters = Number((waterVal / 1000).toFixed(1));
+      const todayMeals = mealsByDate[todayKey()] || [];
       window.StateManager.updateToday('nutrition', {
         calories: totals.cal,
         calorieGoal: goals ? goals.calories : 2200,
@@ -95,10 +100,54 @@ function syncToCentralStore() {
         fats: totals.fat,
         water: waterLiters,
         waterGoal: goals ? goals.water : 3.0,
-        meals: typeof getTodayMeals === 'function' ? getTodayMeals() : []
+        meals: todayMeals
       });
     } catch(e) {}
   }
+}
+
+function syncFromCentralStore() {
+  if (typeof window.StateManager !== 'undefined') {
+    try {
+      const todayState = window.StateManager.getToday();
+      if (todayState && todayState.nutrition) {
+        const nut = todayState.nutrition;
+        const tKey = todayKey();
+        let changed = false;
+
+        if (nut.meals && Array.isArray(nut.meals)) {
+          if (JSON.stringify(mealsByDate[tKey]) !== JSON.stringify(nut.meals)) {
+            mealsByDate[tKey] = nut.meals;
+            localStorage.setItem(LS.meals, JSON.stringify(mealsByDate));
+            changed = true;
+          }
+        }
+
+        if (typeof nut.water === 'number') {
+          const waterMl = Math.round(nut.water * 1000);
+          if (waterByDate[tKey] !== waterMl) {
+            waterByDate[tKey] = waterMl;
+            localStorage.setItem(LS.water, JSON.stringify(waterByDate));
+            changed = true;
+          }
+        }
+
+        if (nut.calorieGoal && goals) {
+          if (goals.calories !== nut.calorieGoal || 
+              goals.protein !== (nut.proteinGoal || goals.protein) || 
+              goals.water !== (nut.waterGoal || goals.water)) {
+            goals.calories = nut.calorieGoal;
+            goals.protein = nut.proteinGoal || goals.protein;
+            goals.water = nut.waterGoal || goals.water;
+            localStorage.setItem(LS.goals, JSON.stringify(goals));
+            changed = true;
+          }
+        }
+        return changed;
+      }
+    } catch(e) {}
+  }
+  return false;
 }
 
 let goals = load(LS.goals, DEFAULT_GOALS);
@@ -722,18 +771,27 @@ function renderNutrientChart(){
   const dataVals = [totals.carbs, totals.protein, totals.fat, totals.fiber];
   const colors = ["#3D8BFF","#2ECC71","#F5B93D","#9B7CFF"];
 
+  const hasData = dataVals.some(v => v > 0);
+  const finalData = hasData ? dataVals : [1, 1, 1, 1];
+  const finalColors = hasData 
+    ? (currentChartType === "radar" ? "rgba(108,92,231,0.25)" : colors) 
+    : ["#E4E0F5", "#E4E0F5", "#E4E0F5", "#E4E0F5"];
+  const finalBorderColors = hasData 
+    ? (currentChartType === "radar" ? "#6C5CE7" : colors) 
+    : ["#D1CBEF", "#D1CBEF", "#D1CBEF", "#D1CBEF"];
+
   const ctx = document.getElementById("nhNutrientChart").getContext("2d");
   if(nutrientChart) nutrientChart.destroy();
 
   const cfg = {
     type: currentChartType==="radar" ? "radar" : (currentChartType==="bar"?"bar":currentChartType),
     data: {
-      labels,
+      labels: hasData ? labels : ["No Data", "No Data", "No Data", "No Data"],
       datasets: [{
         label: "grams",
-        data: dataVals,
-        backgroundColor: currentChartType==="radar" ? "rgba(108,92,231,0.25)" : colors,
-        borderColor: currentChartType==="radar" ? "#6C5CE7" : colors,
+        data: finalData,
+        backgroundColor: finalColors,
+        borderColor: finalBorderColors,
         borderWidth: currentChartType==="bar" ? 0 : (currentChartType==="radar"?2:2),
         borderRadius: currentChartType==="bar" ? 8 : 0,
         cutout: currentChartType==="doughnut" ? "70%" : undefined,
@@ -741,7 +799,10 @@ function renderNutrientChart(){
     },
     options: {
       responsive:true, maintainAspectRatio:false,
-      plugins:{ legend:{ display:false } },
+      plugins:{ 
+        legend:{ display:false },
+        tooltip:{ enabled: hasData }
+      },
       scales: (currentChartType==="bar") ? { y:{ beginAtZero:true } } : (currentChartType==="radar" ? { r:{ beginAtZero:true } } : {})
     }
   };
@@ -857,8 +918,18 @@ function renderWater(){
 function renderRecentChats(){
   const el = document.getElementById("nhRecentChats");
   el.innerHTML = recentChats.slice(0,3).map(c=>`
-    <div class="nh-recent-chat"><i class="bi bi-chat-left-text"></i><div><b>${c.q}</b><span>${c.t}</span></div></div>
+    <div class="nh-recent-chat" style="cursor: pointer;"><i class="bi bi-chat-left-text"></i><div><b>${c.q}</b><span>${c.t}</span></div></div>
   `).join("");
+
+  el.querySelectorAll(".nh-recent-chat").forEach((item, idx) => {
+    item.addEventListener("click", () => {
+      const chat = recentChats[idx];
+      if (chat && chat.q) {
+        document.getElementById("nhCoachInput").value = chat.q;
+        sendCoachMsg();
+      }
+    });
+  });
 }
 
 const COACH_RESPONSES = {
@@ -1117,7 +1188,7 @@ document.addEventListener("DOMContentLoaded", function(){
     analyzeBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> AI Analyzing...';
 
     try {
-      const res = await fetch("http://127.0.0.1:8000/ai/analyze-meal", {
+      const res = await fetch(`${API_BASE}/ai/analyze-meal`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ meal_description: text })
@@ -1297,6 +1368,17 @@ document.addEventListener("DOMContentLoaded", function(){
   renderReco();
   renderRecentChats();
   refreshAll();
+  syncToCentralStore();
+
+  if (typeof window.StateManager !== 'undefined') {
+    window.StateManager.subscribe(() => {
+      const isChanged = syncFromCentralStore();
+      if (isChanged) {
+        refreshAll();
+        syncToCentralStore();
+      }
+    });
+  }
 });
 
 /* ---------------------------------------------------------
@@ -1396,6 +1478,7 @@ function generateRecipeTip(items){
   if(tips.length===0) tips.push("Prepare fresh, go easy on added oil and salt, and pair with vegetables for a balanced plate.");
   return tips.slice(0,3);
 }
+
 
 function getMealImage(m){
   const name = m.name || m.items.map(i=>i.name).join(", ");

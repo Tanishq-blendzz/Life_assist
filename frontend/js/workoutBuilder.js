@@ -125,6 +125,14 @@ const WorkoutBuilder = {
       finishBtn.addEventListener('click', () => this.showFinishWorkoutScreen());
     }
 
+    // Back Button in Workout Workspace
+    const backBtn = document.getElementById('wwBackBtn');
+    if (backBtn) {
+      backBtn.addEventListener('click', () => {
+        UI.hideWorkoutWorkspace();
+      });
+    }
+
     // Modal click overlays
     const loggerModal = document.getElementById('exerciseLoggerModal');
     if (loggerModal) {

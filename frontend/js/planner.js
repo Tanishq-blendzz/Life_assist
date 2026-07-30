@@ -1469,6 +1469,7 @@ function initPlanner() {
   bindAiCoach();
   renderChatHistoryList();
   renderAll();
+  syncPlannerToCentralStore();
 }
 
 if (document.readyState === 'loading') {

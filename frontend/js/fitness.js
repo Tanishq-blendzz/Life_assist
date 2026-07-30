@@ -1988,3 +1988,7 @@ renderWorkoutPlans = function() {
 init();
 initModularSystem();
 renderWorkoutPlans();
+
+document.addEventListener("DOMContentLoaded", () => {
+  syncFitnessToCentralStore();
+});

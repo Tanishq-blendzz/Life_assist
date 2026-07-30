@@ -5,7 +5,7 @@ import { authService } from "./services/auth.js";
 
   // Redirect to dashboard if already authenticated
   if (authService.isAuthenticated()) {
-    window.location.href = "dashboard.html";
+    window.location.href = "index.html";
   }
 
   /* ---------------------------------------------------------
@@ -69,7 +69,6 @@ import { authService } from "./services/auth.js";
 
   const submitBtn = document.getElementById("submitBtn");
   if (submitBtn) attachRipple(submitBtn);
-  document.querySelectorAll(".btn-social").forEach(attachRipple);
 
   /* ---------------------------------------------------------
      Form validation + Authentication Submission
@@ -130,7 +129,7 @@ import { authService } from "./services/auth.js";
         statusMessage.classList.remove("error");
         statusMessage.classList.add("success");
         window.setTimeout(function () {
-          window.location.href = "dashboard.html";
+          window.location.href = "index.html";
         }, 600);
       } catch (error) {
         submitBtn.classList.remove("is-loading");
@@ -142,14 +141,4 @@ import { authService } from "./services/auth.js";
     });
   }
 
-  /* ---------------------------------------------------------
-     Social login buttons — placeholder feedback
-  --------------------------------------------------------- */
-  document.querySelectorAll(".btn-social").forEach(function (btn) {
-    btn.addEventListener("click", function () {
-      const provider = btn.getAttribute("data-provider");
-      statusMessage.classList.remove("success", "error");
-      statusMessage.textContent = "Connecting to " + provider + "…";
-    });
-  });
 })();

@@ -91,7 +91,7 @@ class StateManagerClass {
     // Listen for changes from other tabs/pages
     if (typeof window !== "undefined") {
       window.addEventListener("storage", async (e) => {
-        if (e.key === "lifeassist_global_state") {
+        if (e.key && (e.key.startsWith("lifeassist_state_user_") || e.key === "lifeassist_global_state_guest")) {
           const freshState = await storageAdapter.loadState();
           if (freshState) {
             this.state = freshState;
@@ -147,6 +147,9 @@ class StateManagerClass {
    * Updates today's metrics for a category ('nutrition', 'fitness', 'study', 'planner', 'journal').
    */
   async updateToday(category, updates) {
+    if (!this.isInitialized) {
+      await this.init();
+    }
     const todayKey = DateManager.getTodayKey();
     this.checkMidnightRollover();
 

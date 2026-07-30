@@ -4,7 +4,16 @@
  */
 
 import { StreakManager } from "./streakManager.js";
-import { AnalyticsEngine } from "./analyticsEngine.js";
+
+function getRemainingWaterAndWorkout(todayState = {}, settings = {}) {
+  const water = Number(todayState?.nutrition?.water) || 0;
+  const waterGoal = Number(todayState?.nutrition?.waterGoal || settings.dailyWaterGoal) || 3.0;
+  return {
+    remainingWater: Math.max(0, Number((waterGoal - water).toFixed(1))),
+    workoutStatus: todayState?.fitness?.status || "pending",
+    workoutName: todayState?.fitness?.workoutName || "Chest Workout"
+  };
+}
 
 export const NotificationManager = {
   /**
@@ -14,7 +23,7 @@ export const NotificationManager = {
     const notifications = [];
     const studyStreak = StreakManager.getStudyStreak(state.days).currentStreak;
     const todayState = state.days?.[Object.keys(state.days).sort().pop()] || {};
-    const goals = AnalyticsEngine.getRemainingGoals(todayState, state.settings || {});
+    const goals = getRemainingWaterAndWorkout(todayState, state.settings || {});
 
     if (studyStreak >= 1) {
       notifications.push({

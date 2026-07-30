@@ -17,7 +17,7 @@ export function requireAuth() {
 
 // Automatically enforce auth check on script execution unless explicitly on public pages
 const currentFile = window.location.pathname.split("/").pop();
-const publicPages = ["login.html", "register.html"];
+const publicPages = ["login.html", "register.html", "signup.html"];
 
 if (!publicPages.includes(currentFile)) {
   requireAuth();

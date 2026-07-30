@@ -232,7 +232,6 @@ ul { list-style: none; margin: 0; padding: 0; }
    Main Content
    ========================================================= */
 .main-content {
-  margin-left: var(--sidebar-width);
   flex: 1;
   padding: 28px 32px 40px;
   min-width: 0;

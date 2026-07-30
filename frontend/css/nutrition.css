@@ -47,7 +47,7 @@ body.nh-body{
   min-height: 100vh;
 }
 
-.nh-app{ display:flex; min-height:100vh; }
+.app-shell{ display:flex; min-height:100vh; }
 
 /* ============ SIDEBAR ============ */
 .sidebar{
@@ -142,8 +142,48 @@ body.nh-body{
 .logout-btn i, .logout i { font-size: 17px; width: 20px; text-align: center; }
 .logout-btn:hover, .logout:hover { background: #FEF2F2; color: #DC2626; transform: translateX(2px); } }
 
-/* ============ MAIN ============ */
-.nh-main{ flex:1; min-width:0; padding: 22px 28px 60px; }
+/* ============ MAIN CONTENT ============ */
+.main-content{ flex:1; min-width:0; padding: 28px 32px 60px; }
+
+.mobile-topbar {
+  display: none;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 18px;
+  background: var(--nh-card);
+  border-bottom: 1px solid var(--nh-border);
+  position: sticky;
+  top: 0;
+  z-index: 1020;
+}
+.hamburger-btn {
+  background: none;
+  border: none;
+  font-size: 24px;
+  color: var(--nh-text);
+  display: flex;
+  align-items: center;
+}
+.mobile-logo {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.mobile-logo-text {
+  font-family: 'Plus Jakarta Sans', sans-serif;
+  font-weight: 800;
+  font-size: 16px;
+}
+.sidebar-overlay {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.45);
+  z-index: 1025;
+  opacity: 0;
+  transition: opacity 0.3s ease;
+}
+.sidebar-overlay.show { display: block; opacity: 1; }
 
 .nh-topbar{ display:flex; align-items:center; justify-content:space-between; margin-bottom:22px; gap:16px; flex-wrap:wrap;}
 .nh-title{ font-size:26px; font-weight:800; margin:0; display:flex; align-items:center; gap:8px;}
@@ -359,3 +399,20 @@ body.nh-body{
 .nh-goal-row label{ width:90px; font-size:13px; font-weight:600; }
 ::-webkit-scrollbar{ width:8px; height:8px; }
 ::-webkit-scrollbar-thumb{ background:#D8D9E8; border-radius:8px; }
+
+@media (max-width: 991px) {
+  .sidebar {
+    transform: translateX(-100%);
+    position: fixed;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    z-index: 1035;
+    transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    height: 100vh;
+  }
+  .sidebar.show { transform: translateX(0); box-shadow: var(--nh-shadow); }
+  .sidebar-close { display: block; }
+  .main-content { padding: 20px 18px 32px; }
+  .mobile-topbar { display: flex; }
+}

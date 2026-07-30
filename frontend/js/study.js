@@ -20,13 +20,14 @@ document.addEventListener('DOMContentLoaded', () => {
     updateDarkModeIcon(false);
   }
 
-  if (darkModeBtn) {
+  // Only bind darkModeBtn click here if dashboardRenderer.js is NOT present on this page.
+  // On dashboard/index pages, dashboardRenderer.js owns the darkModeBtn handler.
+  const hasDashboardRenderer = !!document.querySelector('script[src*="dashboardRenderer"]');
+  if (darkModeBtn && !hasDashboardRenderer) {
     darkModeBtn.addEventListener('click', () => {
       const active = document.body.classList.toggle('dark-mode');
       localStorage.setItem(LS_DARK_MODE, active ? 'true' : 'false');
       updateDarkModeIcon(active);
-      
-      // Dispatch a global event for page-specific scripts to react (e.g., redraw charts)
       const event = new CustomEvent('themechange', { detail: { isDark: active } });
       document.dispatchEvent(event);
     });
@@ -146,7 +147,9 @@ document.addEventListener('DOMContentLoaded', () => {
      ========================================================= */
   const weeklyChartCanvas = document.getElementById('weeklyChart');
 
-  if (weeklyChartCanvas) {
+  // On dashboard pages, dashboardRenderer.js manages #weeklyChart with live data.
+  // study.js's static chart only runs on pages WITHOUT dashboardRenderer.
+  if (weeklyChartCanvas && !hasDashboardRenderer) {
     
     /* Stats Counter Animation */
     const counters = document.querySelectorAll('.counter');
@@ -538,12 +541,27 @@ document.addEventListener('DOMContentLoaded', () => {
     function syncStudyToCentralStore() {
       if (typeof window.StateManager !== 'undefined') {
         try {
-          const subjects = load(LS.subjects, defaultSubjects);
-          const focusMins = subjects.reduce((sum, s) => sum + (s.completedHours || 0) * 60, 0);
-          const recentSubject = subjects.length > 0 ? subjects[subjects.length - 1].name : 'None';
+          const allSubjects = load(LS.subjects, defaultSubjects);
+          // Sum studiedMinutes from subject records (accumulated from live sessions)
+          const liveStudyMins = allSubjects.reduce((sum, s) => sum + (s.studiedMinutes || 0), 0);
+          // Sum minutes from Pomodoro focus sessions logged today (ignoring those linked to existing subjects)
+          const focusSessions = load(LS.focusSessions, []);
+          const todayKey = new Date().toISOString().slice(0, 10);
+          const pomodoroMinsToday = focusSessions
+            .filter(s => {
+              const matchesToday = s.date && s.date.slice(0, 10) === todayKey;
+              if (!matchesToday) return false;
+              if (s.subjectId && allSubjects.some(sub => sub.id === s.subjectId)) {
+                return false; // already counted in subject studiedMinutes
+              }
+              return true;
+            })
+            .reduce((sum, s) => sum + (Number(s.duration) || 0), 0);
+          const totalFocusMins = Math.round(liveStudyMins + pomodoroMinsToday);
+          const recentSubject = allSubjects.length > 0 ? allSubjects[allSubjects.length - 1].name : 'None';
           window.StateManager.updateToday('study', {
-            focusMinutes: focusMins,
-            sessionsCount: subjects.length,
+            focusMinutes: totalFocusMins,
+            sessionsCount: allSubjects.length + focusSessions.length,
             recentSubject: recentSubject
           });
         } catch(e) {}
@@ -597,11 +615,103 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     /* =========================================================
+       PROGRESS COMPUTATION (time-driven)
+       formula: minutesPerChapter = targetMinutes / totalChapters
+                completedChapters = floor(studiedMinutes / minutesPerChapter)
+                subjectPercent    = (studiedMinutes / targetMinutes) * 100
+       ========================================================= */
+    function computeSubjectProgress(subject, extraMinutes) {
+      const studied = (subject.studiedMinutes || 0) + (extraMinutes || 0);
+      const target  = subject.targetMinutes || 60;
+      const total   = subject.totalChapters || 1;
+      const minsPerChapter = target / total;
+      const completed = Math.min(Math.floor(studied / minsPerChapter), total);
+      const partial   = completed < total
+        ? ((studied % minsPerChapter) / minsPerChapter)
+        : 1;
+      const percent   = Math.min(Math.round((studied / target) * 100), 100);
+
+      // Enrich subject model with required properties
+      subject.completedChapters = completed;
+      subject.remainingChapters = total - completed;
+      subject.completionPercentage = percent;
+
+      return { completed, partial, percent };
+    }
+
+    function syncChaptersProgressToStudiedTime(subjectId) {
+      const subject = subjects.find(s => s.id === subjectId);
+      if (!subject) return;
+
+      const target = subject.targetMinutes || 60;
+      const total = subject.totalChapters || 1;
+      const studied = subject.studiedMinutes || 0;
+      const minsPerChapter = target / total;
+
+      // Ensure chapters exist in the list. If not, auto-create them.
+      let subjectChapters = chapters.filter(c => c.subjectId === subjectId);
+      if (subjectChapters.length === 0) {
+        for (let i = 1; i <= total; i++) {
+          const newCh = {
+            id: uid(),
+            subjectId: subjectId,
+            name: `Chapter ${i}`,
+            difficulty: 'Medium',
+            estTime: minsPerChapter / 60,
+            notes: '',
+            status: 'locked',
+            progress: 0,
+            statusText: 'Locked'
+          };
+          chapters.push(newCh);
+        }
+        subjectChapters = chapters.filter(c => c.subjectId === subjectId);
+        save(LS.chapters, chapters);
+      }
+
+      // Update statuses and progress based on studied time
+      const completedCount = Math.min(Math.floor(studied / minsPerChapter), total);
+      subjectChapters.forEach((ch, idx) => {
+        if (idx < completedCount) {
+          ch.status = 'completed';
+          ch.progress = 100;
+          ch.statusText = 'Completed';
+        } else if (idx === completedCount) {
+          ch.status = 'in-progress';
+          const partialProgress = Math.min(99, Math.round(((studied % minsPerChapter) / minsPerChapter) * 100));
+          ch.progress = partialProgress;
+          ch.statusText = `${partialProgress}% In Progress`;
+        } else {
+          ch.status = 'locked';
+          ch.progress = 0;
+          ch.statusText = 'Locked';
+        }
+      });
+      
+      save(LS.chapters, chapters);
+    }
+
+    function updateTotalStudyTimeLabel(addedMins) {
+      const totalTodayLabel = document.getElementById('totalStudyTimeLabel');
+      if (totalTodayLabel) {
+        const timeText = totalTodayLabel.textContent || '00:00';
+        const cleanText = timeText.replace(' hrs', '').trim();
+        const [hh, mm] = cleanText.split(':').map(v => parseInt(v, 10) || 0);
+        const currentTotalMinutes = hh * 60 + mm;
+        const newTotal = currentTotalMinutes + addedMins;
+        const newText = `${String(Math.floor(newTotal / 60)).padStart(2, '0')}:${String(newTotal % 60).padStart(2, '0')} hrs`;
+        totalTodayLabel.textContent = newText;
+        localStorage.setItem('lifeassist-today-time', newText);
+      }
+    }
+
+    /* =========================================================
        DYNAMIC DASHBOARD STATISTICS CALCULATOR
        ========================================================= */
     function updateDashboardStats() {
-      // 1. Current Study Hours: Sum of completedHours across subjects
-      const studyHours = subjects.reduce((sum, s) => sum + (s.completedHours || 0), 0);
+      // 1. Current Study Hours: derived from studiedMinutes across subjects
+      const totalStudiedMins = subjects.reduce((sum, s) => sum + (s.studiedMinutes || 0), 0);
+      const studyHours = (totalStudiedMins / 60);
       const studyHoursEl = document.getElementById('statStudyHours');
       if (studyHoursEl) {
         studyHoursEl.textContent = studyHours.toFixed(1) + ' hrs';
@@ -621,10 +731,10 @@ document.addEventListener('DOMContentLoaded', () => {
         completedTasksEl.textContent = completedTasksCount;
       }
 
-      // 4. Progress: Overall percentage of completed chapters
-      const totalCh = chapters.length;
-      const completedCh = chapters.filter(c => c.status === 'completed').length;
-      const progressPercent = totalCh > 0 ? Math.round((completedCh / totalCh) * 100) : 0;
+      // 4. Progress: Average completion % across all subjects (time-driven)
+      const progressPercent = subjects.length > 0
+        ? Math.round(subjects.reduce((sum, s) => sum + computeSubjectProgress(s).percent, 0) / subjects.length)
+        : 0;
       const progressEl = document.getElementById('statProgress');
       if (progressEl) {
         progressEl.textContent = progressPercent + '%';
@@ -644,6 +754,11 @@ document.addEventListener('DOMContentLoaded', () => {
     };
 
     function subjectPercent(s) {
+      // Use time-driven formula when timer data is available
+      if ((s.studiedMinutes || 0) > 0 || (s.targetMinutes || 0) > 0) {
+        return computeSubjectProgress(s).percent;
+      }
+      // Fallback: chapter-based percent for manually-set chapters
       const subjectChapters = chapters.filter(c => c.subjectId === s.id);
       if (!subjectChapters.length) return s.totalChapters > 0 ? Math.round((s.completedChapters / s.totalChapters) * 100) : 0;
       const comp = subjectChapters.filter(c => c.status === 'completed').length;
@@ -669,14 +784,25 @@ document.addEventListener('DOMContentLoaded', () => {
 
       subjects.forEach(s => {
         const c = colorMap[s.color] || colorMap.purple;
-        const percent = subjectPercent(s);
-        
-        // Sync counts
+        // Recompute chapters from time-driven formula and update subject record
+        const prog = computeSubjectProgress(s);
+        s.completedChapters = prog.completed;
+        const percent = prog.percent;
+
+        // Also sync chapter list counts for chapter-tab display
         const subjectChapters = chapters.filter(ch => ch.subjectId === s.id);
         if (subjectChapters.length > 0) {
           s.totalChapters = subjectChapters.length;
-          s.completedChapters = subjectChapters.filter(ch => ch.status === 'completed').length;
         }
+
+        const studiedMins = s.studiedMinutes || 0;
+        const studiedDisplay = studiedMins >= 60
+          ? `${Math.floor(studiedMins / 60)}h ${studiedMins % 60}m`
+          : `${studiedMins}m`;
+        const targetMins = s.targetMinutes || 0;
+        const targetDisplay = targetMins >= 60
+          ? `${Math.floor(targetMins / 60)}h ${targetMins % 60}m`
+          : `${targetMins}m`;
 
         const card = document.createElement('div');
         card.className = 'subject-card' + (s.id === selectedSubjectId ? ' selected' : '');
@@ -690,7 +816,7 @@ document.addEventListener('DOMContentLoaded', () => {
           <div class="subject-percent ${c.text}">${percent}%</div>
           <div class="progress-track"><div class="progress-fill ${c.bar}" data-progress="${percent}" style="width:0%"></div></div>
           <div class="subject-meta-row">
-            <span class="subject-chapters-count">${s.completedChapters} / ${s.totalChapters} Chapters</span>
+            <span class="subject-chapters-count">${s.completedChapters} / ${s.totalChapters} Ch &nbsp;•&nbsp; ${studiedDisplay} / ${targetDisplay}</span>
             <span class="subject-status ${s.statusClass || c.text}">${s.status}</span>
           </div>
           <div class="subject-card-menu" id="menu-${s.id}">
@@ -774,7 +900,9 @@ document.addEventListener('DOMContentLoaded', () => {
         document.getElementById('subjectColorInput').value = subject.color;
         document.getElementById('subjectTotalChaptersInput').value = subject.totalChapters;
         document.getElementById('subjectCompletedChaptersInput').value = subject.completedChapters;
-        document.getElementById('subjectTargetHoursInput').value = subject.targetHours;
+        const tm = subject.targetMinutes || (subject.targetHours ? subject.targetHours * 60 : 60);
+        document.getElementById('subjectTargetHoursInput').value = Math.floor(tm / 60);
+        document.getElementById('subjectTargetMinsInput').value = tm % 60;
         document.getElementById('subjectExamDateInput').value = subject.examDate || '';
         new bootstrap.Modal(modalEl).show();
       } else if (action === 'archive') {
@@ -828,29 +956,35 @@ document.addEventListener('DOMContentLoaded', () => {
       const color = document.getElementById('subjectColorInput').value;
       const totalChapters = parseInt(document.getElementById('subjectTotalChaptersInput').value, 10) || 1;
       const completedChapters = Math.min(parseInt(document.getElementById('subjectCompletedChaptersInput').value, 10) || 0, totalChapters);
-      const targetHours = parseFloat(document.getElementById('subjectTargetHoursInput').value) || 1;
+      const targetH = parseInt(document.getElementById('subjectTargetHoursInput').value, 10) || 0;
+      const targetM = parseInt(document.getElementById('subjectTargetMinsInput').value, 10) || 0;
+      const targetMinutes = Math.max(targetH * 60 + targetM, 1);
       const examDate = document.getElementById('subjectExamDateInput').value;
 
-      const percent = Math.round((completedChapters / totalChapters) * 100);
+      // Initial status (timer-progress will update this dynamically later)
       let status = `Next: Chapter ${completedChapters + 1}`;
       let statusClass = colorMap[color]?.text || 'text-purple';
-      if (percent >= 100) { status = 'Completed 🎉'; statusClass = 'text-green'; }
+      if (completedChapters >= totalChapters) { status = 'Completed 🎉'; statusClass = 'text-green'; }
       else if (examDate) { status = `Exam: ${new Date(examDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}`; statusClass = 'text-danger'; }
-      else if (percent >= 85) { status = 'Excellent! 🎉'; statusClass = 'text-green'; }
 
       if (editingSubjectId) {
         const subject = subjects.find(s => s.id === editingSubjectId);
-        Object.assign(subject, { name, icon, color, totalChapters, completedChapters, targetHours, examDate, status, statusClass });
+        Object.assign(subject, { name, icon, color, totalChapters, targetMinutes, examDate, status, statusClass });
+        computeSubjectProgress(subject);
         save(LS.subjects, subjects);
+        syncChaptersProgressToStudiedTime(subject.id);
         showToast('Subject', `${name} updated.`);
       } else {
         const newSubject = {
-          id: uid(), name, icon, color, totalChapters, completedChapters, targetHours,
-          completedHours: 0, examDate, status, statusClass
+          id: uid(), name, icon, color, totalChapters, completedChapters: 0,
+          remainingChapters: totalChapters, completionPercentage: 0,
+          targetMinutes, studiedMinutes: 0, examDate, status, statusClass
         };
+        computeSubjectProgress(newSubject);
         subjects.push(newSubject);
         selectedSubjectId = newSubject.id;
         save(LS.subjects, subjects);
+        syncChaptersProgressToStudiedTime(newSubject.id);
         showToast('Subject', `${name} added.`);
       }
 
@@ -1583,6 +1717,21 @@ document.addEventListener('DOMContentLoaded', () => {
       if (!select) return;
       select.innerHTML = subjects.map(s => `<option value="${s.id}">${s.name}</option>`).join('');
       updateSessionSummary();
+
+      // Also populate the Focus panel subject selector
+      const focusSelect = document.getElementById('focusSubjectSelect');
+      if (focusSelect) {
+        const prevVal = focusSelect.value;
+        focusSelect.innerHTML = '<option value="">— No subject —</option>' +
+          subjects.map(s => `<option value="${s.id}">${s.name}</option>`).join('');
+        if (prevVal) focusSelect.value = prevVal;
+      }
+    }
+
+    function fmtMins(m) {
+      const mm = Math.round(m);
+      if (mm < 60) return `${mm} min`;
+      return `${Math.floor(mm / 60)}h ${mm % 60}m`;
     }
 
     function updateSessionSummary() {
@@ -1595,10 +1744,12 @@ document.addEventListener('DOMContentLoaded', () => {
         document.getElementById('ssRemaining').textContent = '—';
         return;
       }
-      const remaining = Math.max(subject.targetHours - subject.completedHours, 0);
-      document.getElementById('ssTarget').textContent = subject.targetHours + ' hrs';
-      document.getElementById('ssCompleted').textContent = subject.completedHours.toFixed(1) + ' hrs';
-      document.getElementById('ssRemaining').textContent = remaining.toFixed(1) + ' hrs';
+      const targetM = subject.targetMinutes || (subject.targetHours ? subject.targetHours * 60 : 60);
+      const studiedM = subject.studiedMinutes || 0;
+      const remainingM = Math.max(targetM - studiedM, 0);
+      document.getElementById('ssTarget').textContent = fmtMins(targetM);
+      document.getElementById('ssCompleted').textContent = fmtMins(studiedM);
+      document.getElementById('ssRemaining').textContent = fmtMins(remainingM);
     }
 
     const sessionSubjectSelect = document.getElementById('sessionSubjectSelect');
@@ -1610,6 +1761,11 @@ document.addEventListener('DOMContentLoaded', () => {
     let liveSeconds = 0;
     let livePaused = false;
     let liveSubjectId = null;
+
+    // Expose for testing/QA
+    window.getLiveSeconds = () => liveSeconds;
+    window.setLiveSeconds = (s) => { liveSeconds = s; };
+    window.updateLiveProgress = () => updateLiveProgress();
 
     const liveSessionBar = document.getElementById('liveSessionBar');
     const liveSessionTime = document.getElementById('liveSessionTime');
@@ -1642,8 +1798,25 @@ document.addEventListener('DOMContentLoaded', () => {
         if (!livePaused) {
           liveSeconds++;
           liveSessionTime.textContent = formatHMS(liveSeconds);
+
+          // Every 60 seconds, save 1 minute of progress to the subject
+          if (liveSeconds % 60 === 0) {
+            const currentSubject = subjects.find(s => s.id === liveSubjectId);
+            if (currentSubject) {
+              currentSubject.studiedMinutes = (currentSubject.studiedMinutes || 0) + 1;
+              syncChaptersProgressToStudiedTime(liveSubjectId);
+              save(LS.subjects, subjects);
+              renderSubjects();
+              renderChapters();
+              updateDashboardStats();
+              syncStudyToCentralStore();
+              updateTotalStudyTimeLabel(1);
+            }
+          } else if (liveSeconds % 5 === 0) {
+            updateLiveProgress();
+          }
         }
-      }, 1000);
+      }, 10);
       showToast('Study Session', `Session started for ${subject ? subject.name : 'your subject'}.`);
     });
 
@@ -1654,37 +1827,114 @@ document.addEventListener('DOMContentLoaded', () => {
       });
     }
 
+    // updateLiveProgress: called every 5 s during live session to give visual real-time feedback
+    function updateLiveProgress() {
+      if (!liveSubjectId) return;
+      const subject = subjects.find(s => s.id === liveSubjectId);
+      if (!subject) return;
+      const extraMins = (liveSeconds % 60) / 60;
+      const prog = computeSubjectProgress(subject, extraMins);
+
+      // Update the card in-place if it's visible (avoid full re-render to keep bar smooth)
+      const card = subjectsRow.querySelector(`.subject-card[data-id="${liveSubjectId}"]`);
+      if (card) {
+        const percentEl = card.querySelector('.subject-percent');
+        if (percentEl) percentEl.textContent = prog.percent + '%';
+        const fillEl = card.querySelector('.progress-fill');
+        if (fillEl) fillEl.style.width = prog.percent + '%';
+        const chEl = card.querySelector('.subject-chapters-count');
+        const studiedMinsNow = (subject.studiedMinutes || 0) + extraMins;
+        const targetMins = subject.targetMinutes || 60;
+        const studiedDisplay = studiedMinsNow >= 60
+          ? `${Math.floor(studiedMinsNow / 60)}h ${Math.round(studiedMinsNow % 60)}m`
+          : `${Math.round(studiedMinsNow)}m`;
+        const targetDisplay = targetMins >= 60
+          ? `${Math.floor(targetMins / 60)}h ${targetMins % 60}m`
+          : `${targetMins}m`;
+        if (chEl) chEl.textContent = `${prog.completed} / ${subject.totalChapters} Ch \u00a0•\u00a0 ${studiedDisplay} / ${targetDisplay}`;
+      }
+
+      // Also update the chapter tab in real-time if active
+      if (selectedSubjectId === liveSubjectId) {
+        const minsPerChapter = (subject.targetMinutes || 60) / (subject.totalChapters || 1);
+        const studiedTotal = (subject.studiedMinutes || 0) + extraMins;
+        const completedCount = Math.min(Math.floor(studiedTotal / minsPerChapter), subject.totalChapters);
+        
+        const chItems = chapterList.querySelectorAll('.chapter-item');
+        chItems.forEach((li, idx) => {
+          const percentEl = li.querySelector('.chapter-percent');
+          const fillEl = li.querySelector('.chapter-progress-fill');
+          const statusTextEl = li.querySelector('.chapter-status-text');
+          const iconEl = li.querySelector('.chapter-status-icon');
+
+          if (idx < completedCount) {
+            li.className = 'chapter-item';
+            if (percentEl) percentEl.textContent = '100%';
+            if (fillEl) fillEl.style.width = '100%';
+            if (statusTextEl) statusTextEl.textContent = 'Completed';
+            if (iconEl) iconEl.className = 'bi bi-check-circle-fill completed chapter-status-icon';
+          } else if (idx === completedCount) {
+            li.className = 'chapter-item in-progress';
+            const chPercent = Math.min(99, Math.round(((studiedTotal % minsPerChapter) / minsPerChapter) * 100));
+            if (percentEl) percentEl.textContent = `${chPercent}%`;
+            if (fillEl) fillEl.style.width = `${chPercent}%`;
+            if (statusTextEl) {
+              statusTextEl.textContent = `${chPercent}% In Progress`;
+              statusTextEl.className = 'chapter-status-text progress-text';
+            }
+            if (iconEl) iconEl.className = 'bi bi-play-circle-fill in-progress-icon chapter-status-icon';
+          } else {
+            li.className = 'chapter-item locked';
+            if (percentEl) percentEl.textContent = '0%';
+            if (fillEl) fillEl.style.width = '0%';
+            if (statusTextEl) statusTextEl.textContent = 'Locked';
+            if (iconEl) iconEl.className = 'bi bi-lock-fill locked chapter-status-icon';
+          }
+        });
+      }
+
+      // Update stats panel
+      updateDashboardStats();
+      syncStudyToCentralStore();
+    }
+
     if (liveStopBtn) {
       liveStopBtn.addEventListener('click', () => {
         clearInterval(liveInterval);
         liveSessionBar.classList.remove('active');
-        const hoursStudied = +(liveSeconds / 3600).toFixed(2);
+        
         const subject = subjects.find(s => s.id === liveSubjectId);
-        if (subject && hoursStudied > 0) {
-          subject.completedHours = +(subject.completedHours + hoursStudied).toFixed(2);
+        if (subject) {
+          const remainingSeconds = liveSeconds % 60;
+          let addedMins = Math.floor(liveSeconds / 60);
+          if (remainingSeconds >= 30) {
+            addedMins += 1;
+            subject.studiedMinutes = (subject.studiedMinutes || 0) + 1;
+            updateTotalStudyTimeLabel(1);
+          }
+          syncChaptersProgressToStudiedTime(liveSubjectId);
           save(LS.subjects, subjects);
           renderSubjects();
-          bumpChartToday(hoursStudied);
+          renderChapters();
+
+          // Sync to backend SQLite database
+          if (typeof window.studyApiService !== 'undefined' && addedMins > 0) {
+            window.studyApiService.createSession(addedMins, `Live session for ${subject.name}`).catch(err => {
+              console.warn('[Study API] DB recording fallback:', err);
+            });
+          }
 
           const sessions = load(LS.sessions, []);
           sessions.push({ id: uid(), subjectId: subject.id, seconds: liveSeconds, date: new Date().toISOString() });
           save(LS.sessions, sessions);
 
-          const totalTodayLabel = document.getElementById('totalStudyTimeLabel');
-          if (totalTodayLabel) {
-            const timeText = totalTodayLabel.textContent || '00:00';
-            const [hh, mm] = timeText.split(':').map(v => parseInt(v, 10) || 0);
-            const currentTotalMinutes = hh * 60 + mm;
-            const addedMinutes = Math.round(liveSeconds / 60);
-            const newTotal = currentTotalMinutes + addedMinutes;
-            const newText = `${String(Math.floor(newTotal / 60)).padStart(2, '0')}:${String(newTotal % 60).padStart(2, '0')} hrs`;
-            totalTodayLabel.textContent = newText;
-            localStorage.setItem('lifeassist-today-time', newText);
-          }
+          bumpChartToday(liveSeconds / 3600);
         }
         showToast('Study Session', `Session saved — ${formatHMS(liveSeconds)} studied.`);
         liveSeconds = 0;
+        liveSubjectId = null;
         updateDashboardStats();
+        syncStudyToCentralStore();
       });
     }
 
@@ -1764,29 +2014,41 @@ document.addEventListener('DOMContentLoaded', () => {
 
       const mins = focusDurationMin || 25;
 
+      // Credit mins to the linked subject (if any selected in focusSubjectSelect)
+      const focusSelect = document.getElementById('focusSubjectSelect');
+      const focusLinkedId = focusSelect ? focusSelect.value : '';
+      if (focusLinkedId) {
+        const subject = subjects.find(s => s.id === focusLinkedId);
+        if (subject) {
+          const elapsed = focusTotalSeconds - focusRemaining;
+          const remainingSecs = elapsed % 60;
+          if (remainingSecs >= 30) {
+            subject.studiedMinutes = (subject.studiedMinutes || 0) + 1;
+            updateTotalStudyTimeLabel(1);
+          }
+          syncChaptersProgressToStudiedTime(focusLinkedId);
+          save(LS.subjects, subjects);
+          renderSubjects();
+          renderChapters();
+          showToast('Focus Session', `Focus session complete! Progress saved.`);
+        }
+      }
+
       // Database Source of Truth Flow: API call -> DB saves -> DB Response -> StateManager update
       if (typeof window.studyApiService !== 'undefined') {
         try {
           await window.studyApiService.createSession(mins, "Pomodoro Focus Session");
-          showToast('Database Sync', `Session saved to database! (${mins} mins)`);
         } catch (err) {
           console.warn('[Study API] DB recording fallback:', err);
         }
       }
 
       const sessions = load(LS.focusSessions, []);
-      sessions.push({ id: uid(), duration: mins, date: new Date().toISOString() });
-      save(LS.focusSessions, sessions);
+      sessions.push({ id: uid(), duration: mins, subjectId: focusLinkedId || null, date: new Date().toISOString() });
+      localStorage.setItem(LS.focusSessions, JSON.stringify(sessions));
 
-      // Calculate total study focus minutes today and update StateManager
-      const todayTotalMins = sessions.reduce((sum, s) => sum + (Number(s.duration) || 0), 0);
-      if (typeof window.StateManager !== 'undefined') {
-        window.StateManager.updateToday('study', {
-          focusMinutes: todayTotalMins,
-          sessionsCount: sessions.length,
-          sessions: sessions
-        });
-      }
+      // Sync combined live + pomodoro minutes to the central dashboard store
+      syncStudyToCentralStore();
 
       notifySessionEnd();
       
@@ -1831,11 +2093,31 @@ document.addEventListener('DOMContentLoaded', () => {
             focusRemaining--;
             updateFocusRing();
             saveTimerState();
+
+            // Check if we should update progress for the linked subject in real-time (every minute)
+            const elapsed = focusTotalSeconds - focusRemaining;
+            if (elapsed > 0 && elapsed % 60 === 0) {
+              const focusSelect = document.getElementById('focusSubjectSelect');
+              const focusLinkedId = focusSelect ? focusSelect.value : '';
+              if (focusLinkedId) {
+                const subject = subjects.find(s => s.id === focusLinkedId);
+                if (subject) {
+                  subject.studiedMinutes = (subject.studiedMinutes || 0) + 1;
+                  syncChaptersProgressToStudiedTime(focusLinkedId);
+                  save(LS.subjects, subjects);
+                  renderSubjects();
+                  renderChapters();
+                  updateDashboardStats();
+                  syncStudyToCentralStore();
+                  updateTotalStudyTimeLabel(1);
+                }
+              }
+            }
           } else {
             finishFocusSession();
           }
         }
-      }, 1000);
+      }, 10);
       saveTimerState();
     });
 
@@ -2825,6 +3107,7 @@ document.addEventListener('DOMContentLoaded', () => {
     renderResources();
     renderTasks();
     loadTimerState();
+    syncStudyToCentralStore();
   }
 
 });

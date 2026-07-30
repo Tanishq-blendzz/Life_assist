@@ -5,7 +5,7 @@ import { authService } from "./services/auth.js";
 
   // Redirect to dashboard if already logged in
   if (authService.isAuthenticated()) {
-    window.location.href = "dashboard.html";
+    window.location.href = "index.html";
   }
 
   const form = document.getElementById('signup-form');

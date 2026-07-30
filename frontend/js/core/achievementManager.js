@@ -4,7 +4,26 @@
  */
 
 import { StreakManager } from "./streakManager.js";
-import { AnalyticsEngine } from "./analyticsEngine.js";
+
+function getLifetimeTotals(daysMap = {}) {
+  let totalWorkoutsCompleted = 0;
+  let totalWaterLiters = 0;
+  let totalJournalEntries = 0;
+
+  Object.values(daysMap).forEach((day) => {
+    if (day?.fitness?.status === "completed") {
+      totalWorkoutsCompleted += 1;
+    }
+    totalWaterLiters += Number(day?.nutrition?.water) || 0;
+    totalJournalEntries += (day?.journal?.entries || []).length;
+  });
+
+  return {
+    totalWorkoutsCompleted,
+    totalWaterLiters,
+    totalJournalEntries
+  };
+}
 
 export const AchievementManager = {
   achievements: [
@@ -22,7 +41,7 @@ export const AchievementManager = {
       desc: "Complete 10 total workouts.",
       icon: "bi-lightning-charge-fill",
       category: "fitness",
-      check: (state) => AnalyticsEngine.getLifetimeTotals(state.days).totalWorkoutsCompleted >= 10,
+      check: (state) => getLifetimeTotals(state.days).totalWorkoutsCompleted >= 10,
     },
     {
       id: "water_50",
@@ -30,7 +49,7 @@ export const AchievementManager = {
       desc: "Log over 50 Liters of water total.",
       icon: "bi-droplet-fill",
       category: "nutrition",
-      check: (state) => AnalyticsEngine.getLifetimeTotals(state.days).totalWaterLiters >= 50,
+      check: (state) => getLifetimeTotals(state.days).totalWaterLiters >= 50,
     },
     {
       id: "journal_10",
@@ -38,7 +57,7 @@ export const AchievementManager = {
       desc: "Write 10 journal entries.",
       icon: "bi-journal-text",
       category: "journal",
-      check: (state) => AnalyticsEngine.getLifetimeTotals(state.days).totalJournalEntries >= 10,
+      check: (state) => getLifetimeTotals(state.days).totalJournalEntries >= 10,
     },
   ],
 

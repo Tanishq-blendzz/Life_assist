@@ -139,9 +139,10 @@
   function syncJournalToCentralStore() {
     if (typeof window.StateManager !== 'undefined') {
       try {
+        const moodName = selectedMood ? selectedMood.name.toLowerCase() : 'neutral';
         window.StateManager.updateToday('journal', {
           entries: journals || [],
-          mood: activeMood || 'happy'
+          mood: moodName
         });
       } catch(e) {}
     }
@@ -888,6 +889,8 @@
       renderStatistics();
       renderNotifications();
     }, 500); // brief loading-skeleton moment for polish
+    
+    syncJournalToCentralStore();
   }
 
   /* ---------------------------------------------------------

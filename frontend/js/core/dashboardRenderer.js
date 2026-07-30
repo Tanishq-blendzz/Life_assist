@@ -5,10 +5,38 @@
  */
 
 import { StateManager } from "./stateManager.js";
-import { AnalyticsEngine } from "./analyticsEngine.js";
 import { NotificationManager } from "./notificationManager.js";
 import { Utils } from "./utils.js";
 import { DateManager } from "./dateManager.js";
+
+function getWeeklyChartData(daysMap = {}) {
+  const pastDates = DateManager.getPastDates(7);
+  const labels = pastDates.map((dateStr) => DateManager.getDayLabel(dateStr));
+
+  const studyHoursData = [];
+  const workoutHoursData = [];
+  const proteinData = [];
+
+  pastDates.forEach((dateKey) => {
+    const day = daysMap[dateKey] || {};
+
+    const studyMins = Number(day?.study?.focusMinutes) || 0;
+    studyHoursData.push(Number((studyMins / 60).toFixed(1)));
+
+    const workoutMins = Number(day?.fitness?.durationMinutes) || (day?.fitness?.status === "completed" ? 60 : 0);
+    workoutHoursData.push(Number((workoutMins / 60).toFixed(1)));
+
+    const protein = Number(day?.nutrition?.protein) || 0;
+    proteinData.push(protein);
+  });
+
+  return {
+    labels,
+    studyHours: studyHoursData,
+    workoutHours: workoutHoursData,
+    protein: proteinData
+  };
+}
 
 class DashboardRendererClass {
   constructor() {
@@ -56,6 +84,8 @@ class DashboardRendererClass {
         const isDark = document.body.classList.toggle("dark-mode");
         localStorage.setItem(LS_DARK_MODE, isDark ? "true" : "false");
         applyDarkMode(isDark);
+        // Dispatch themechange so Chart.js redraws on theme toggle
+        document.dispatchEvent(new CustomEvent("themechange", { detail: { isDark } }));
       });
     }
 
@@ -87,25 +117,40 @@ class DashboardRendererClass {
       });
       if (res.ok) {
         const summary = await res.json();
-        // Update today's state tree with backend figures
+        // Update today's state tree with backend figures (Study Hub is fully backend backed)
         await StateManager.updateToday("study", {
           focusMinutes: Math.round(summary.study_hours * 60),
           recentSubject: summary.recent_subject
         });
-        await StateManager.updateToday("fitness", {
-          workoutName: summary.workout_title,
-          durationMinutes: summary.workout_minutes
-        });
-        await StateManager.updateToday("nutrition", {
-          calories: summary.calories,
-          protein: summary.protein,
-          carbs: summary.carbs,
-          fats: summary.fat,
-          water: summary.water_liters,
-        });
-        await StateManager.updateToday("journal", {
-          mood: summary.journal_mood
-        });
+        
+        // Only update fitness if backend returned actual workouts
+        if (summary.workout_minutes > 0 || (summary.workout_title && summary.workout_title !== "None")) {
+          await StateManager.updateToday("fitness", {
+            workoutName: summary.workout_title,
+            durationMinutes: summary.workout_minutes
+          });
+        }
+        
+        // Only update nutrition if backend returned actual meal/water logging
+        if (summary.calories > 0 || summary.protein > 0 || summary.water_liters > 0) {
+          await StateManager.updateToday("nutrition", {
+            calories: summary.calories,
+            calorieGoal: summary.calorie_goal || 2200,
+            protein: summary.protein,
+            proteinGoal: summary.protein_goal || 150,
+            carbs: summary.carbs,
+            fats: summary.fat,
+            water: summary.water_liters,
+            waterGoal: summary.water_goal || 3.0
+          });
+        }
+        
+        // Only update journal mood if backend returned logged entries
+        if (summary.journal_entries_count > 0) {
+          await StateManager.updateToday("journal", {
+            mood: summary.journal_mood
+          });
+        }
       }
     } catch (e) {
       console.warn("[DashboardRenderer] Backend summary sync offline or unavailable:", e);
@@ -120,7 +165,7 @@ class DashboardRendererClass {
 
     const todayState = StateManager.getToday();
     const settings = state.settings || {};
-    const weeklyData = AnalyticsEngine.getWeeklyChartData(state.days);
+    const weeklyData = getWeeklyChartData(state.days);
     const notifications = NotificationManager.generateNotifications(state);
     const tasks = todayState.planner?.tasks || [];
 
