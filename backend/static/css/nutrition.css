@@ -47,7 +47,7 @@ body.nh-body{
   min-height: 100vh;
 }
 
-.app-shell{ display:flex; min-height:100vh; }
+.app-shell{ display:flex; min-height:100vh; overflow-x: hidden; }
 
 /* ============ SIDEBAR ============ */
 .sidebar{
@@ -140,10 +140,10 @@ body.nh-body{
   transition: background .15s ease, color .15s ease, transform .15s ease;
 }
 .logout-btn i, .logout i { font-size: 17px; width: 20px; text-align: center; }
-.logout-btn:hover, .logout:hover { background: #FEF2F2; color: #DC2626; transform: translateX(2px); } }
+.logout-btn:hover, .logout:hover { background: #FEF2F2; color: #DC2626; transform: translateX(2px); }
 
 /* ============ MAIN CONTENT ============ */
-.main-content{ flex:1; min-width:0; padding: 28px 32px 60px; }
+.main-content{ flex:1; min-width:0; padding: 28px 32px 60px; overflow-x: hidden; }
 
 .mobile-topbar {
   display: none;

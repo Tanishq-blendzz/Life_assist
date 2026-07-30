@@ -199,7 +199,10 @@ class StateManagerClass {
 
 // Global Singleton Export
 export const StateManager = new StateManagerClass();
-// Auto-initialize when window loads
+// Assign to window and fire a ready event so non-module scripts can detect availability
 if (typeof window !== "undefined") {
   window.StateManager = StateManager;
+  // Dispatch after the current module script finishes executing
+  // so any non-module <script> that queued a storage flush can now call StateManager
+  window.dispatchEvent(new CustomEvent("statemanager:ready"));
 }

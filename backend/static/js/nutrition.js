@@ -85,26 +85,36 @@ function save(key, val){
 }
 
 function syncToCentralStore() {
-  if (typeof window.StateManager !== 'undefined') {
-    try {
-      const totals = totalsForDate(todayKey());
-      const waterVal = waterByDate[todayKey()] || 0;
-      const waterLiters = Number((waterVal / 1000).toFixed(1));
-      const todayMeals = mealsByDate[todayKey()] || [];
-      window.StateManager.updateToday('nutrition', {
-        calories: totals.cal,
-        calorieGoal: goals ? goals.calories : 2200,
-        protein: totals.protein,
-        proteinGoal: goals ? goals.protein : 150,
-        carbs: totals.carbs,
-        fats: totals.fat,
-        water: waterLiters,
-        waterGoal: goals ? goals.water : 3.0,
-        meals: todayMeals
-      });
-    } catch(e) {}
-  }
+  try {
+    const totals = totalsForDate(todayKey());
+    const waterVal = waterByDate[todayKey()] || 0;
+    const waterLiters = Number((waterVal / 1000).toFixed(1));
+    const todayMeals = mealsByDate[todayKey()] || [];
+    const payload = {
+      calories:    totals.cal,
+      calorieGoal: goals ? goals.calories : 2400,
+      protein:     totals.protein,
+      proteinGoal: goals ? goals.protein  : 150,
+      carbs:       totals.carbs,
+      carbsGoal:   goals ? goals.carbs    : 300,
+      fats:        totals.fat,
+      water:       waterLiters,
+      waterGoal:   goals ? goals.water    : 3.0,
+      meals:       todayMeals
+    };
+    if (typeof window.StateManager !== 'undefined') {
+      window.StateManager.updateToday('nutrition', payload);
+    }
+    // Also broadcast a custom event so the dashboard (same tab) can react immediately
+    window.dispatchEvent(new CustomEvent('nutrition:updated', { detail: payload }));
+  } catch(e) {}
 }
+
+// When stateManager.js module finishes loading it fires 'statemanager:ready'.
+// At that point nutrition.js may already have saved meals — flush them into the store now.
+window.addEventListener('statemanager:ready', function() {
+  try { window.StateManager.init().then(() => syncToCentralStore()); } catch(e) {}
+});
 
 function syncFromCentralStore() {
   if (typeof window.StateManager !== 'undefined') {

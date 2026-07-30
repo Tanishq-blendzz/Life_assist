@@ -89,6 +89,10 @@ class DashboardRendererClass {
       });
     }
 
+    // Seed dashboard with whatever the nutrition page already saved in its LS keys
+    // (handles the case where the user visits Nutrition first then opens Dashboard)
+    this.syncFromNutritionLocalStorage();
+
     // Fetch fresh dashboard data from backend SQLite if token exists
     await this.fetchBackendSummary();
 
@@ -100,6 +104,24 @@ class DashboardRendererClass {
       StateManager.subscribe((state) => this.render(state));
       this.isBound = true;
     }
+
+    // Cross-tab sync: Nutrition page writes nh_meals / nh_water → pick up instantly
+    window.addEventListener("storage", (e) => {
+      if (e.key === "nh_meals" || e.key === "nh_water" || e.key === "nh_goals") {
+        this.syncFromNutritionLocalStorage();
+      }
+    });
+
+    // Same-tab sync: if Nutrition Hub is somehow open in the same tab context,
+    // the nutrition:updated custom event carries the fresh payload directly.
+    window.addEventListener("nutrition:updated", (e) => {
+      if (e.detail) {
+        StateManager.updateToday("nutrition", e.detail);
+      }
+    });
+
+    // Periodic polling: re-fetch backend summary every 30 s for live sync
+    setInterval(() => this.fetchBackendSummary(), 30000);
 
     // Task toggle click delegation
     this.bindTaskToggleListeners();
@@ -117,43 +139,110 @@ class DashboardRendererClass {
       });
       if (res.ok) {
         const summary = await res.json();
-        // Update today's state tree with backend figures (Study Hub is fully backend backed)
+
+        // Study Hub is fully backend-backed — always sync
         await StateManager.updateToday("study", {
           focusMinutes: Math.round(summary.study_hours * 60),
           recentSubject: summary.recent_subject
         });
-        
+
         // Only update fitness if backend returned actual workouts
         if (summary.workout_minutes > 0 || (summary.workout_title && summary.workout_title !== "None")) {
           await StateManager.updateToday("fitness", {
             workoutName: summary.workout_title,
-            durationMinutes: summary.workout_minutes
+            durationMinutes: summary.workout_minutes,
+            totalSets: summary.workout_sets || 0,
+            exercisesCount: summary.workout_exercises_count || 0
           });
         }
-        
-        // Only update nutrition if backend returned actual meal/water logging
+
+        // Only overwrite nutrition from backend if the backend actually has meal/water data.
+        // The nutrition page saves to LocalStorage only (nh_meals, nh_water) — not the backend
+        // SQLite DB — so summary.calories/protein/water are 0 for most users. Overwriting with
+        // zeros here is what caused the Dashboard to always show 0 after page load.
         if (summary.calories > 0 || summary.protein > 0 || summary.water_liters > 0) {
           await StateManager.updateToday("nutrition", {
             calories: summary.calories,
-            calorieGoal: summary.calorie_goal || 2200,
+            calorieGoal: summary.calorie_goal || 2400,
             protein: summary.protein,
             proteinGoal: summary.protein_goal || 150,
             carbs: summary.carbs,
+            carbsGoal: 300,
             fats: summary.fat,
             water: summary.water_liters,
             waterGoal: summary.water_goal || 3.0
           });
         }
-        
-        // Only update journal mood if backend returned logged entries
-        if (summary.journal_entries_count > 0) {
-          await StateManager.updateToday("journal", {
-            mood: summary.journal_mood
-          });
-        }
       }
     } catch (e) {
       console.warn("[DashboardRenderer] Backend summary sync offline or unavailable:", e);
+    }
+  }
+
+  /**
+   * Reads nutrition values directly from the Nutrition Hub's own LocalStorage keys
+   * (nh_meals, nh_water, nh_goals) and syncs them into StateManager.
+   * This bypasses the module-load race condition where nutrition.js runs before
+   * stateManager.js is initialised on the nutrition page.
+   */
+  syncFromNutritionLocalStorage() {
+    try {
+      // Use local date (same formula as nutrition.js todayKey()) — NOT toISOString()
+      // which returns UTC and mismatches for users in timezones ahead of UTC.
+      const _d = new Date();
+      const today = _d.getFullYear() + "-" +
+                    String(_d.getMonth() + 1).padStart(2, "0") + "-" +
+                    String(_d.getDate()).padStart(2, "0");
+
+      // Read goals
+      let goals = { calories: 2400, protein: 150, carbs: 250, fat: 80, water: 3 };
+      try {
+        const rawGoals = localStorage.getItem("nh_goals");
+        if (rawGoals) goals = { ...goals, ...JSON.parse(rawGoals) };
+      } catch (e) {}
+
+      // Read meals for today
+      let meals = [];
+      let cal = 0, protein = 0, carbs = 0, fat = 0;
+      try {
+        const rawMeals = localStorage.getItem("nh_meals");
+        if (rawMeals) {
+          const mealsByDate = JSON.parse(rawMeals);
+          meals = mealsByDate[today] || [];
+          meals.forEach(m => {
+            cal     += Number(m.totals?.cal)     || 0;
+            protein += Number(m.totals?.protein) || 0;
+            carbs   += Number(m.totals?.carbs)   || 0;
+            fat     += Number(m.totals?.fat)      || 0;
+          });
+        }
+      } catch (e) {}
+
+      // Read water for today
+      let waterLiters = 0;
+      try {
+        const rawWater = localStorage.getItem("nh_water");
+        if (rawWater) {
+          const waterByDate = JSON.parse(rawWater);
+          const waterMl = waterByDate[today] || 0;
+          waterLiters = Number((waterMl / 1000).toFixed(1));
+        }
+      } catch (e) {}
+
+      StateManager.updateToday("nutrition", {
+        calories:    Math.round(cal * 10) / 10,
+        calorieGoal: goals.calories || 2400,
+        protein:     Math.round(protein * 10) / 10,
+        proteinGoal: goals.protein  || 150,
+        carbs:       Math.round(carbs   * 10) / 10,
+        carbsGoal:   goals.carbs    || 300,
+        fats:        Math.round(fat     * 10) / 10,
+        water:       waterLiters,
+        waterGoal:   goals.water    || 3.0,
+        meals
+      });
+    } catch (e) {
+      console.warn("[DashboardRenderer] syncFromNutritionLocalStorage failed:", e);
     }
   }
 
@@ -183,7 +272,7 @@ class DashboardRendererClass {
   }
 
   /**
-   * Updates metric cards (Study Hours, Workout, Protein, Water, Journal).
+   * Updates metric cards (Study Hours, Workout, Protein, Calories, Water).
    */
   renderStatsCards(todayState, settings) {
     // 1. Study Hub
@@ -191,7 +280,7 @@ class DashboardRendererClass {
     const studyHours = Number((focusMins / 60).toFixed(1));
     const studyGoalHours = Number(settings.dailyStudyGoalHours) || 6.0;
     const recentSubject = todayState.study?.recentSubject || "None";
-    
+
     const studyHoursEl = document.getElementById("studyHoursValue");
     if (studyHoursEl) studyHoursEl.textContent = studyHours;
     const studyGoalEl = document.getElementById("studyGoalValue");
@@ -204,14 +293,9 @@ class DashboardRendererClass {
     // 2. Fitness Hub
     const workoutName = todayState.fitness?.workoutName || "No workout completed";
     const workoutDuration = Number(todayState.fitness?.durationMinutes) || 0;
-    const workoutsList = todayState.fitness?.workouts || [];
-    let setsCompleted = 0;
-    workoutsList.forEach(w => {
-      if (w.sets) {
-        setsCompleted += w.sets.filter(s => s.completed).length;
-      }
-    });
-    const exerciseCount = workoutsList.length;
+    // totalSets and exercisesCount are now stored directly by syncFitnessToCentralStore
+    const totalSets = Number(todayState.fitness?.totalSets) || 0;
+    const exercisesCount = Number(todayState.fitness?.exercisesCount) || 0;
 
     const workoutDurationEl = document.getElementById("workoutDurationValue");
     if (workoutDurationEl) workoutDurationEl.textContent = workoutDuration;
@@ -220,29 +304,25 @@ class DashboardRendererClass {
     const workoutFill = document.getElementById("workoutProgressFill");
     if (workoutFill) workoutFill.style.width = `${workoutDuration > 0 ? 100 : 0}%`;
     const fitnessMetaEl = document.getElementById("fitnessMetaLabel");
-    if (fitnessMetaEl) fitnessMetaEl.textContent = `${setsCompleted} sets · ${exerciseCount} exercises`;
+    if (fitnessMetaEl) fitnessMetaEl.textContent = `${totalSets} sets · ${exercisesCount} exercises`;
 
-    // 3. Nutrition Hub
-    const calories = Number(todayState.nutrition?.calories) || 0;
-    const calorieGoal = Number(settings.dailyCalorieGoal) || 2000;
+    // 3. Protein Card
     const protein = Number(todayState.nutrition?.protein) || 0;
-    const proteinGoal = Number(settings.dailyProteinGoal) || 150;
-    const carbs = Number(todayState.nutrition?.carbs) || 0;
-    const fats = Number(todayState.nutrition?.fats) || 0;
+    const proteinGoal = Number(todayState.nutrition?.proteinGoal) || Number(settings.dailyProteinGoal) || 150;
     const mealsCount = todayState.nutrition?.meals ? todayState.nutrition.meals.length : 0;
 
-    const nutritionCaloriesEl = document.getElementById("nutritionCaloriesValue");
-    if (nutritionCaloriesEl) nutritionCaloriesEl.textContent = calories;
-    const nutritionGoalEl = document.getElementById("nutritionGoalValue");
-    if (nutritionGoalEl) nutritionGoalEl.textContent = `/ ${calorieGoal} kcal goal`;
-    const nutritionFill = document.getElementById("nutritionProgressFill");
-    if (nutritionFill) nutritionFill.style.width = `${Math.min(100, Utils.calcPercentage(calories, calorieGoal))}%`;
-    const nutritionMetaEl = document.getElementById("nutritionMetaLabel");
-    if (nutritionMetaEl) nutritionMetaEl.textContent = `P: ${protein}g / ${proteinGoal}g · C: ${carbs}g · F: ${fats}g · Meals: ${mealsCount}`;
+    const proteinEl = document.getElementById("proteinValue");
+    if (proteinEl) proteinEl.textContent = protein;
+    const proteinGoalEl = document.getElementById("proteinGoalValue");
+    if (proteinGoalEl) proteinGoalEl.textContent = `/ ${proteinGoal}g goal`;
+    const proteinFill = document.getElementById("proteinProgressFill");
+    if (proteinFill) proteinFill.style.width = `${Math.min(100, Utils.calcPercentage(protein, proteinGoal))}%`;
+    const proteinMetaEl = document.getElementById("proteinMetaLabel");
+    if (proteinMetaEl) proteinMetaEl.textContent = `${mealsCount} meal${mealsCount !== 1 ? "s" : ""} logged`;
 
     // 4. Water Intake
     const water = Number(todayState.nutrition?.water) || 0;
-    const waterGoal = Number(settings.dailyWaterGoal) || 3.0;
+    const waterGoal = Number(todayState.nutrition?.waterGoal) || Number(settings.dailyWaterGoal) || 3.0;
 
     const waterIntakeEl = document.getElementById("waterIntakeValue");
     if (waterIntakeEl) waterIntakeEl.textContent = water;
@@ -251,33 +331,18 @@ class DashboardRendererClass {
     const waterFill = document.getElementById("waterProgressFill");
     if (waterFill) waterFill.style.width = `${Math.min(100, Utils.calcPercentage(water, waterGoal))}%`;
 
-    // 5. Journal Hub
-    const mood = todayState.journal?.mood || "Neutral";
-    const entries = todayState.journal?.entries || [];
-    const latestEntry = entries.length > 0 ? entries[entries.length - 1] : null;
-    const moodEmojiMap = {
-      happy: "😊 Happy",
-      sad: "😢 Sad",
-      neutral: "😐 Neutral",
-      stressed: "😫 Stressed",
-      motivated: "🔥 Motivated",
-      tired: "😴 Tired"
-    };
+    // 5. Calories Card
+    const calories = Number(todayState.nutrition?.calories) || 0;
+    const calorieGoal = Number(todayState.nutrition?.calorieGoal) || Number(settings.dailyCalorieGoal) || 2400;
 
-    const journalMoodEl = document.getElementById("journalMoodValue");
-    if (journalMoodEl) journalMoodEl.textContent = moodEmojiMap[mood] || mood;
-    const journalGoalEl = document.getElementById("journalMetaLabel");
-    if (journalGoalEl) journalGoalEl.textContent = `${entries.length} entries today`;
-    const journalFill = document.getElementById("journalProgressFill");
-    if (journalFill) journalFill.style.width = `${entries.length > 0 ? 100 : 0}%`;
-    const latestEntryEl = document.getElementById("journalLatestEntryLabel");
-    if (latestEntryEl) {
-      if (latestEntry) {
-        latestEntryEl.textContent = `Last: "${latestEntry.title || latestEntry.content.slice(0, 20) + '...'}"`;
-      } else {
-        latestEntryEl.textContent = "No entries logged today";
-      }
-    }
+    const calEl = document.getElementById("caloriesValue");
+    if (calEl) calEl.textContent = calories;
+    const calGoalEl = document.getElementById("caloriesGoalValue");
+    if (calGoalEl) calGoalEl.textContent = `/ ${calorieGoal} kcal goal`;
+    const calFill = document.getElementById("caloriesProgressFill");
+    if (calFill) calFill.style.width = `${Math.min(100, Utils.calcPercentage(calories, calorieGoal))}%`;
+    const calMetaEl = document.getElementById("caloriesMetaLabel");
+    if (calMetaEl) calMetaEl.textContent = `${mealsCount} meal${mealsCount !== 1 ? "s" : ""} today`;
   }
 
   /**

@@ -740,9 +740,23 @@ const WorkoutBuilder = {
         duration: durationMin,
         calories: estCalories,
         exercises: this.activeWorkout.exercises.length,
+        sets: totalSets,
         workouts: 1
       });
       window.saveLog();
+    }
+
+    // Sync exact sets/exercises counts directly to the central state store
+    if (typeof window.StateManager !== 'undefined') {
+      try {
+        window.StateManager.updateToday('fitness', {
+          totalSets: totalSets,
+          exercisesCount: this.activeWorkout.exercises.length,
+          durationMinutes: durationMin,
+          workoutName: entry.name,
+          status: 'completed'
+        });
+      } catch(e) {}
     }
 
     // Clean up

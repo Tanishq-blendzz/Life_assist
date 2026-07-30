@@ -148,11 +148,17 @@ function syncFitnessToCentralStore() {
       const completedCount = todayLogs.length;
       const totalDuration = todayLogs.reduce((acc, l) => acc + (l.duration || 0), 0);
       const latestName = todayLogs.length > 0 ? todayLogs[todayLogs.length - 1].name : "No workout completed";
-      
+      // Sum exercises across all completed workouts today (each log entry has an exercises count)
+      const totalExercises = todayLogs.reduce((acc, l) => acc + (l.exercises || 0), 0);
+      // Each completed workout plan item represents a number of sets (default 3 per exercise if not stored)
+      const totalSets = todayLogs.reduce((acc, l) => acc + (l.sets || (l.exercises || 0) * 3), 0);
+
       window.StateManager.updateToday('fitness', {
         workoutName: latestName,
         status: completedCount > 0 ? "completed" : "pending",
         durationMinutes: totalDuration,
+        totalSets: totalSets,
+        exercisesCount: totalExercises,
         workouts: todayLogs
       });
     } catch(e) {}
