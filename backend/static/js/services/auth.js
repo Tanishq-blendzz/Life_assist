@@ -41,7 +41,7 @@ class AuthService {
     localStorage.removeItem("token");
     localStorage.removeItem("fitness_token");
     sessionStorage.clear();
-    window.location.href = "login.html";
+    window.location.href = "/login";
   }
 
   /**

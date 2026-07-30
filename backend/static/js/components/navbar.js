@@ -80,17 +80,16 @@ export async function initNavbar() {
   }
 
   // 1. Highlight active navigation link dynamically based on location
-  const currentPath = window.location.pathname.split("/").pop() || "index.html";
+  const currentPath = window.location.pathname || "/";
   const navLinks = document.querySelectorAll(".side-link");
   navLinks.forEach((link) => {
     const href = link.getAttribute("href");
     if (
       href === currentPath ||
-      (currentPath === "" && href === "index.html") ||
-      (currentPath === "dashboard.html" && href === "index.html")
+      (currentPath === "/" && (href === "/" || href === "/dashboard"))
     ) {
       link.classList.add("active");
-    } else if (href && href !== "#" && !href.includes(currentPath)) {
+    } else if (href && href !== "#" && href !== currentPath) {
       link.classList.remove("active");
     }
   });

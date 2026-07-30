@@ -5,7 +5,7 @@ import { authService } from "./services/auth.js";
 
   // Redirect to dashboard if already logged in
   if (authService.isAuthenticated()) {
-    window.location.href = "index.html";
+    window.location.href = "/";
   }
 
   const form = document.getElementById('signup-form');
@@ -161,7 +161,7 @@ import { authService } from "./services/auth.js";
       );
       showStatusAlert('Account created successfully! Redirecting to login…', true);
       setTimeout(() => {
-        window.location.href = 'login.html';
+        window.location.href = '/login';
       }, 1000);
     } catch (err) {
       submitBtn.classList.remove('is-loading');

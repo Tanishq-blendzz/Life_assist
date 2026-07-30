@@ -5,7 +5,7 @@ import { authService } from "./services/auth.js";
 
   // Redirect to dashboard if already authenticated
   if (authService.isAuthenticated()) {
-    window.location.href = "index.html";
+    window.location.href = "/";
   }
 
   /* ---------------------------------------------------------
@@ -129,7 +129,7 @@ import { authService } from "./services/auth.js";
         statusMessage.classList.remove("error");
         statusMessage.classList.add("success");
         window.setTimeout(function () {
-          window.location.href = "index.html";
+          window.location.href = "/";
         }, 600);
       } catch (error) {
         submitBtn.classList.remove("is-loading");

@@ -68,10 +68,10 @@ class ApiService {
       localStorage.removeItem("user");
 
       // Prevent infinite redirect loops if already on login or register pages
-      const currentPath = window.location.pathname;
-      if (!currentPath.includes("login.html") && !currentPath.includes("register.html")) {
-        window.location.href = "login.html";
-      }
+        const currentPath = window.location.pathname;
+        if (currentPath !== "/login" && currentPath !== "/register" && currentPath !== "/signup") {
+          window.location.href = "/login";
+        }
       throw new Error("Unauthorized - Please log in again.");
     }
 

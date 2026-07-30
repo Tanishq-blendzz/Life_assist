@@ -486,7 +486,7 @@ document.addEventListener('DOMContentLoaded', () => {
           const coach = card.getAttribute('data-coach');
           showToast('AI Coach', `Connecting to the ${coach.charAt(0).toUpperCase() + coach.slice(1)} Coach...`);
           setTimeout(() => {
-            window.location.href = 'study-hub.html?coach=' + coach;
+            window.location.href = '/study-hub?coach=' + coach;
           }, 800);
         });
       });
@@ -497,7 +497,7 @@ document.addEventListener('DOMContentLoaded', () => {
       startChatBtn.addEventListener('click', () => {
         showToast('AI Coach', 'Connecting to main study AI coach dashboard...');
         setTimeout(() => {
-          window.location.href = 'study-hub.html';
+          window.location.href = '/study-hub';
         }, 800);
       });
     }
@@ -505,7 +505,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const viewRecipeBtn = document.getElementById('viewRecipeBtn');
     if (viewRecipeBtn) {
       viewRecipeBtn.addEventListener('click', () => {
-        window.location.href = 'nutrition.html';
+        window.location.href = '/nutrition';
       });
     }
   }
@@ -2325,7 +2325,7 @@ document.addEventListener('DOMContentLoaded', () => {
           if (typeof showToast === 'function') {
             showToast('AI Coach', 'Opening full AI Coach workspace...');
           }
-          window.location.href = 'ai-coach.html';
+          window.location.href = '/ai-coach';
         });
 
         document.getElementById('aiGeneratePlanBtn')?.addEventListener('click', () => {
