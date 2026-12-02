@@ -414,10 +414,9 @@ class DashboardRendererClass {
     // 4. Render Notifications Badge
     this.renderNotifications(notifications);
 
-    // 5. Render Bottom Cards (Recent Workout, Journal Entry, Top Recipe)
+    // 5. Render Bottom Cards (Recent Workout, Journal Entry)
     this.renderRecentWorkout();
     this.renderLatestJournal();
-    this.renderTopRecipe(todayState, settings);
   }
 
   /**
@@ -1200,8 +1199,8 @@ class DashboardRendererClass {
       listEl.innerHTML = `
         <li class="workout-item">
           <div class="workout-info">
-            <div class="workout-name">No workouts logged yet</div>
-            <div class="workout-meta">Start a session in Fitness Hub to see your exercises here.</div>
+            <div class="workout-name">No workouts logged yet.</div>
+            <div class="workout-meta">Start your first session in Fitness Hub!</div>
           </div>
         </li>
       `;
@@ -1359,23 +1358,20 @@ class DashboardRendererClass {
   }
 
   /**
-   * Wires bottom card action buttons (Log Workout, Write Journal, AI Summary, View Recipe).
+   * Wires bottom card action buttons (Log Workout, Write Journal, AI Summary)
+   * using the same direct route navigation as the sidebar links.
    */
   bindBottomCardListeners() {
     document.getElementById("logWorkoutBtn")?.addEventListener("click", () => {
-      window.location.href = "/fitness?action=new-workout";
+      window.location.href = "/fitness";
     });
 
     document.getElementById("writeJournalBtn")?.addEventListener("click", () => {
-      window.location.href = "/journal?action=write";
+      window.location.href = "/journal";
     });
 
     document.getElementById("aiSummaryBtn")?.addEventListener("click", () => {
-      this.openJournalAISummaryModal();
-    });
-
-    document.getElementById("viewRecipeBtn")?.addEventListener("click", () => {
-      this.openRecipeModal(this.activeRecipe || this.getRecommendedRecipe());
+      window.location.href = "/ai-coach";
     });
   }
 

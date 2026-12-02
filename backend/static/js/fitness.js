@@ -418,6 +418,7 @@ window.computeWorkoutMuscleCalories = computeWorkoutMuscleCalories;
 function renderMuscleFocus(range){
   range = range || document.getElementById('muscleRange').value;
   const container = document.getElementById('muscleList');
+  if (!container) return;
   container.innerHTML = '';
 
   const now = new Date();
@@ -429,15 +430,13 @@ function renderMuscleFocus(range){
   const grouped = {};
   MUSCLE_ORDER.forEach(m => grouped[m] = { calories: 0, lastDate: null });
 
-  // Build from real persisted Workout History first
-  const history = typeof Storage !== 'undefined' && Storage.getWorkoutHistory ? Storage.getWorkoutHistory() : [];
-  const seenIds = new Set();
+  // Purely derived from single source of truth: workoutHistory
+  const history = (typeof Storage !== 'undefined' && Storage.getWorkoutHistory)
+    ? Storage.getWorkoutHistory()
+    : [];
+  const relevantHistory = (history || []).filter(h => h && h.name !== '10 min Cardio' && new Date(h.date) >= cutoff);
 
-  history.forEach(h => {
-    if (!h || h.name === '10 min Cardio') return;
-    if (new Date(h.date) < cutoff) return;
-    seenIds.add('legacy-' + h.id);
-
+  relevantHistory.forEach(h => {
     const breakdown = (h.muscleCalories && Object.keys(h.muscleCalories).length > 0)
       ? h.muscleCalories
       : computeWorkoutMuscleCalories(h.exercises || [], h.estCalories || 0);
@@ -449,28 +448,13 @@ function renderMuscleFocus(range){
     });
   });
 
-  // Also include any manually logged entries in `log` that aren't duplicates of history
-  log.forEach(l => {
-    if (!l || seenIds.has(l.id) || l.name === '10 min Cardio') return;
-    if (new Date(l.date) < cutoff) return;
-
-    if (l.muscleCalories && Object.keys(l.muscleCalories).length > 0) {
-      Object.entries(l.muscleCalories).forEach(([m, cal]) => {
-        if (!grouped[m] || !cal) return;
-        grouped[m].calories += cal;
-        if (!grouped[m].lastDate || l.date > grouped[m].lastDate) grouped[m].lastDate = l.date;
-      });
-    } else {
-      const detected = mapTextToMuscleGroups(l.muscle || l.name);
-      const targetGroup = detected[0];
-      if (targetGroup && grouped[targetGroup]) {
-        grouped[targetGroup].calories += (Number(l.calories) || 0);
-        if (!grouped[targetGroup].lastDate || l.date > grouped[targetGroup].lastDate) {
-          grouped[targetGroup].lastDate = l.date;
-        }
-      }
-    }
-  });
+  if (relevantHistory.length === 0) {
+    const emptyNotice = document.createElement('div');
+    emptyNotice.className = 'muscle-empty-note';
+    emptyNotice.style.cssText = 'font-size:12px; color:var(--muted); margin-bottom:10px;';
+    emptyNotice.textContent = 'No workouts logged yet — complete a workout to see muscle focus';
+    container.appendChild(emptyNotice);
+  }
 
   const maxCal = Math.max(1, ...Object.values(grouped).map(g=>g.calories));
 
@@ -495,7 +479,7 @@ function renderMuscleFocus(range){
     const m = part.dataset.muscle;
     const g = grouped[m];
     if(!g || g.calories <= 0){
-      part.style.fill = 'rgba(122,117,145,.18)';
+      part.style.fill = 'rgba(122,117,145,.15)';
       part.style.opacity = '';
       part.dataset.calories = 0;
       part.dataset.last = 'Not trained yet';
@@ -509,6 +493,7 @@ function renderMuscleFocus(range){
     part.dataset.last = g.lastDate ? fmtDate(g.lastDate) : 'Not trained yet';
   });
 }
+window.renderMuscleFocus = renderMuscleFocus;
 
 /* ---------------- Mannequin: front/back toggle + hover tooltips ---------------- */
 
