@@ -2040,5 +2040,7 @@ document.addEventListener("DOMContentLoaded", () => {
     document.getElementById("workoutHistoryModal")?.classList.remove("hidden");
   } else if (action === "new-workout") {
     WorkoutBuilder.startNewSession("New Workout");
+  } else if (params.get("coach") === "1") {
+    document.getElementById("aiCoachLauncher")?.click();
   }
 });
