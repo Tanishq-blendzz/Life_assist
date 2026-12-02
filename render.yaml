@@ -1,0 +1,14 @@
+services:
+  - type: web
+    name: lifeassist-ai
+    runtime: docker
+    plan: free
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: ./backend
+    envVars:
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GEMINI_MODEL
+        value: gemini-3.1-flash-lite
+      - key: SECRET_KEY
+        generateValue: true
