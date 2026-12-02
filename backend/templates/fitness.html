@@ -1,3 +1,747 @@
-version https://git-lfs.github.com/spec/v1
-oid sha256:6aae1d0c0bcb0277ec5d656935e0b5d63c5b789288b25a418ec85e69630f3ab3
-size 31978
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Fitness Hub · LifeAssist AI</title>
+<script>
+  if (!localStorage.getItem("access_token")) {
+    window.location.href = "/login";
+  }
+</script>
+
+<!-- Google Fonts -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+<!-- Bootstrap Icons -->
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap-icons/1.11.3/font/bootstrap-icons.min.css">
+
+<link rel="stylesheet" href="/static/css/fitness.css">
+</head>
+<body>
+
+  <!-- Mobile Topbar (hamburger) -->
+  <div class="mobile-topbar d-lg-none">
+    <button class="hamburger-btn" id="hamburgerBtn" aria-label="Open menu">
+      <i class="bi bi-list"></i>
+    </button>
+    <div class="mobile-logo">
+      <span class="logo-mark"><i class="bi bi-feather"></i></span>
+      <span class="mobile-logo-text">LifeAssist AI</span>
+    </div>
+    <div style="width:40px;"></div>
+  </div>
+
+  <!-- Sidebar overlay for mobile -->
+  <div class="sidebar-overlay" id="sidebarOverlay"></div>
+
+<div class="app-shell">
+
+  <!-- Sidebar -->
+  <aside class="sidebar" id="sidebar">
+    <div class="brand">
+      <div class="brand-icon"><i class="bi bi-feather"></i></div>
+      <div class="brand-text">
+        <div class="brand-name">LifeAssist AI</div>
+        <div class="brand-tag">Your Journey. Your Life.</div>
+      </div>
+      <button class="sidebar-close d-lg-none" id="sidebarClose" aria-label="Close menu">
+        <i class="bi bi-x-lg"></i>
+      </button>
+    </div>
+
+    <nav class="side-nav">
+      <a href="/" class="side-link" data-page="Dashboard"><i class="bi bi-grid-1x2-fill"></i><span>Dashboard</span></a>
+      <a href="/study-hub" class="side-link" data-page="Study Hub"><i class="bi bi-book"></i><span>Study Hub</span></a>
+      <a href="/fitness" class="side-link active" data-page="Fitness Hub"><i class="bi bi-lightning-charge"></i><span>Fitness Hub</span></a>
+      <a href="/nutrition" class="side-link" data-page="Nutrition"><i class="bi bi-egg-fried"></i><span>Nutrition</span></a>
+      <a href="/planner" class="side-link" data-page="Planner"><i class="bi bi-calendar3"></i><span>Planner</span></a>
+      <a href="/journal" class="side-link" data-page="Journal"><i class="bi bi-journal-text"></i><span>Journal</span></a>
+      <a href="/ai-coach" class="side-link" data-page="AI Coach"><i class="bi bi-robot"></i><span>AI Coach</span></a>
+    </nav>
+
+    <div class="sidebar-footer">
+      <button class="logout-btn" id="logoutBtn">
+        <i class="bi bi-box-arrow-right"></i>
+        <span>Logout</span>
+      </button>
+    </div>
+  </aside>
+
+  <!-- Main -->
+  <main class="main-content">
+
+    <!-- Topbar -->
+    <header class="topbar">
+      <div>
+        <h2>Fitness Hub <span>💪</span></h2>
+        <p>Track your workouts. Build a stronger you.</p>
+      </div>
+
+      <div class="topbar-actions">
+        <div class="pill"><i class="bi bi-calendar3"></i> <span id="todayDate">—</span></div>
+
+        <div class="search-wrap">
+          <div class="pill search-pill">
+            <i class="bi bi-search"></i>
+            <input type="text" id="searchInput" placeholder="Search exercises, workouts..." autocomplete="off">
+          </div>
+        </div>
+
+        <div style="position: relative;">
+          <button class="icon-btn" id="notifBtn" aria-label="Notifications">
+            <i class="bi bi-bell"></i>
+            <span class="badge" id="notifBadge">3</span>
+          </button>
+          <!-- Notification dropdown -->
+          <div class="notif-dropdown hidden" id="notifDropdown">
+            <div class="notif-header">
+              <strong>Notifications</strong>
+              <button id="clearNotifs">Clear all</button>
+            </div>
+            <div class="notif-list" id="notifList"></div>
+          </div>
+        </div>
+
+        <button class="icon-btn" id="darkModeBtn" aria-label="Toggle dark mode">
+          <i class="bi bi-moon-stars"></i>
+        </button>
+      </div>
+    </header>
+
+    <!-- Dashboard (swappable with Workout Workspace) -->
+    <div id="dashboardView">
+
+    <!-- Dashboard Cards -->
+    <section class="stats-grid">
+      <div class="dash-card">
+        <div class="dash-top">
+          <div class="dash-icon orange"><i class="bi bi-fire"></i></div>
+          <div>
+            <span class="dash-label">Workout Streak</span>
+            <div class="dash-value"><span id="statStreak">0</span> days</div>
+          </div>
+        </div>
+        <span class="dash-note" id="statStreakNote">Log a workout today to start a streak.</span>
+      </div>
+
+      <div class="dash-card">
+        <div class="dash-top">
+          <div class="dash-icon purple"><i class="bi bi-lightning-charge-fill"></i></div>
+          <div>
+            <span class="dash-label">Exercises This Week</span>
+            <div class="dash-value"><span id="statExercises">0</span></div>
+          </div>
+        </div>
+        <span class="dash-note" id="statExercisesNote">Across <span id="statSessions">0</span> sessions</span>
+      </div>
+
+      <div class="dash-card">
+        <div class="dash-top">
+          <div class="dash-icon blue"><i class="bi bi-calendar2-check-fill"></i></div>
+          <div>
+            <span class="dash-label">Current Plan</span>
+            <div class="dash-value" id="statCurrentPlan">All done!</div>
+          </div>
+        </div>
+        <span class="dash-note" id="statCurrentPlanNote">Nothing left for today</span>
+      </div>
+
+      <div class="dash-card">
+        <div class="dash-top">
+          <div class="dash-icon green"><i class="bi bi-trophy-fill"></i></div>
+          <div>
+            <span class="dash-label">Personal Record</span>
+            <div class="dash-value" id="statPR">—</div>
+          </div>
+        </div>
+        <span class="dash-note" id="statPRNote">Log workouts to unlock a PR</span>
+      </div>
+    </section>
+
+    <!-- Middle grid -->
+    <section class="mid-grid">
+
+      <!-- Hero: Start Workout -->
+      <div class="hero-card">
+        <div class="hero-top">
+          <div class="hero-eyebrow"><i class="status-dot"></i>Ready when you are</div>
+          <h3 class="hero-title" id="heroTitle">Let's get to work, Tanishq</h3>
+          <p class="hero-sub" id="heroSub">Loading today's focus…</p>
+        </div>
+
+        <div>
+          <button class="hero-cta" id="heroStartBtn">🔥 Start Workout</button>
+
+          <div class="hero-quicklinks">
+            <button class="hero-quick-btn" id="continueLastBtn"><i class="bi bi-arrow-repeat"></i>Continue Last Workout</button>
+            <button class="hero-quick-btn" id="viewPlansBtn"><i class="bi bi-grid-3x3-gap-fill"></i>Workout Plans</button>
+            <button class="hero-quick-btn" id="viewHistoryBtn"><i class="bi bi-clock-history"></i>Workout History</button>
+          </div>
+
+          <div class="hero-mini-plan">
+            <div class="hero-mini-head">
+              <span>Today's Plan</span>
+              <button id="viewAllPlanBtn">View All</button>
+            </div>
+            <div class="plan-list" id="planList"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- AI Coach Insights -->
+      <div class="card coach-insight-card">
+        <div class="coach-insight-head">
+          <div class="coach-insight-avatar"><i class="bi bi-cpu-fill"></i></div>
+          <div class="coach-insight-title">
+            <strong>AI Fitness Coach</strong>
+            <span><i class="status-dot"></i>Analyzing your training</span>
+          </div>
+        </div>
+        <div class="coach-insight-list" id="coachInsightList"></div>
+        <button class="coach-insight-cta" id="openCoachFromInsight"><i class="bi bi-chat-dots-fill"></i>Ask the Coach</button>
+      </div>
+    </section>
+
+    <!-- Bottom grid -->
+    <section class="bottom-grid">
+
+      <!-- Muscle Group Focus -->
+      <div class="card mannequin-card">
+        <div class="card-head">
+          <h3><i class="bi bi-person-arms-up"></i> Muscle Group Focus</h3>
+          <div class="head-actions">
+            <select id="muscleRange" class="range-select small">
+              <option value="week">This Week</option>
+              <option value="month">This Month</option>
+            </select>
+            <button class="link-btn" id="viewAllMuscleBtn">View All</button>
+          </div>
+        </div>
+        <div class="muscle-body">
+          <div class="mannequin-wrap">
+            <div class="mannequin-toggle">
+              <button type="button" data-view="front" class="active">Front</button>
+              <button type="button" data-view="back">Back</button>
+            </div>
+            <div class="mannequin-figure" id="mannequinFigure">
+              <div class="m-tooltip" id="mannequinTooltip"></div>
+
+              <svg class="m-view front active" viewBox="0 0 160 300" xmlns="http://www.w3.org/2000/svg">
+                <ellipse class="m-base" cx="80" cy="24" rx="15" ry="16"/>
+                <rect class="m-base" x="72" y="36" width="16" height="14" rx="4"/>
+                <rect class="m-base" x="46" y="50" width="68" height="100" rx="24"/>
+                <rect class="m-base" x="54" y="150" width="52" height="140" rx="16"/>
+
+                <circle class="m-part" data-muscle="Shoulders" cx="48" cy="58" r="13"/>
+                <circle class="m-part" data-muscle="Shoulders" cx="112" cy="58" r="13"/>
+                <rect class="m-part" data-muscle="Arms" x="24" y="56" width="14" height="100" rx="7"/>
+                <rect class="m-part" data-muscle="Arms" x="122" y="56" width="14" height="100" rx="7"/>
+                <ellipse class="m-part" data-muscle="Chest" cx="80" cy="82" rx="28" ry="16"/>
+                <rect class="m-part" data-muscle="Abs" x="62" y="100" width="36" height="38" rx="8"/>
+                <rect class="m-part" data-muscle="Legs" x="54" y="150" width="22" height="140" rx="10"/>
+                <rect class="m-part" data-muscle="Legs" x="84" y="150" width="22" height="140" rx="10"/>
+              </svg>
+
+              <svg class="m-view back" viewBox="0 0 160 300" xmlns="http://www.w3.org/2000/svg">
+                <ellipse class="m-base" cx="80" cy="24" rx="15" ry="16"/>
+                <rect class="m-base" x="72" y="36" width="16" height="14" rx="4"/>
+                <rect class="m-base" x="46" y="50" width="68" height="100" rx="24"/>
+                <rect class="m-base" x="54" y="150" width="52" height="140" rx="16"/>
+
+                <circle class="m-part" data-muscle="Shoulders" cx="48" cy="58" r="13"/>
+                <circle class="m-part" data-muscle="Shoulders" cx="112" cy="58" r="13"/>
+                <rect class="m-part" data-muscle="Arms" x="24" y="56" width="14" height="100" rx="7"/>
+                <rect class="m-part" data-muscle="Arms" x="122" y="56" width="14" height="100" rx="7"/>
+                <path class="m-part" data-muscle="Back" d="M56 56 Q80 50 104 56 L108 140 Q80 148 52 140 Z"/>
+                <rect class="m-part" data-muscle="Legs" x="54" y="150" width="22" height="140" rx="10"/>
+                <rect class="m-part" data-muscle="Legs" x="84" y="150" width="22" height="140" rx="10"/>
+              </svg>
+            </div>
+          </div>
+          <div class="muscle-list" id="muscleList"></div>
+        </div>
+      </div>
+
+      <!-- My Workout Plans -->
+      <div class="card" id="workoutPlansSection">
+        <div class="card-head">
+          <h3><i class="bi bi-collection-play-fill"></i> My Workout Plans</h3>
+          <div class="wp-head-actions">
+            <button class="wp-head-link" id="browseExercisesBtn"><i class="bi bi-book-half"></i>Browse Exercises</button>
+            <button class="wp-head-link" id="exportHistoryBtn"><i class="bi bi-download"></i>Export History</button>
+          </div>
+        </div>
+        <div class="wp-scroll" id="workoutPlansList"></div>
+      </div>
+    </section>
+
+    </div><!-- /#dashboardView -->
+
+    <!-- ============ Workout Workspace (replaces dashboard while training) ============ -->
+    <section class="workout-workspace hidden" id="workoutWorkspace">
+
+      <div class="ww-header">
+        <div class="ww-header-top">
+          <button class="ww-back-btn" id="wwBackBtn" title="Back to Dashboard"><i class="bi bi-arrow-left"></i></button>
+          <div class="ww-title-block">
+            <input type="text" id="wwWorkoutName" class="ww-name-input" value="New Workout" placeholder="Workout name">
+            <div class="ww-timer"><i class="bi bi-stopwatch-fill"></i><span id="wwTimer">00:00:00</span></div>
+          </div>
+          <button class="ww-finish-btn" id="wwFinishBtn"><i class="bi bi-check-circle-fill"></i>Finish Workout</button>
+        </div>
+        <div class="ww-stats-row">
+          <div class="ww-stat"><span>Duration</span><strong id="wwDuration">0 min</strong></div>
+          <div class="ww-stat"><span>Exercises</span><strong id="wwExerciseCount">0</strong></div>
+          <div class="ww-stat"><span>Total Sets</span><strong id="wwTotalSets">0</strong></div>
+          <div class="ww-stat"><span>Total Reps</span><strong id="wwTotalReps">0</strong></div>
+        </div>
+      </div>
+
+      <div class="ww-body">
+        <div class="ww-main">
+          <div class="ww-exercises" id="wwExerciseList"></div>
+
+          <div class="ww-empty" id="wwEmptyState">
+            <i class="bi bi-clipboard-plus"></i>
+            <strong>No exercises yet</strong>
+            <span>Tap "Add Exercise" to start building this workout.</span>
+          </div>
+
+          <button class="ww-add-exercise-btn" id="wwAddExerciseBtn"><i class="bi bi-plus-circle-fill"></i>Add Exercise</button>
+        </div>
+
+        <aside class="ww-side">
+          <div class="card ww-summary-card">
+            <h3><i class="bi bi-graph-up-arrow"></i> Workout Summary</h3>
+            <div class="ww-summary-row"><span>Duration</span><strong id="wwSumDuration">0 min</strong></div>
+            <div class="ww-summary-row"><span>Exercises</span><strong id="wwSumExercises">0</strong></div>
+            <div class="ww-summary-row"><span>Total Sets</span><strong id="wwSumSets">0</strong></div>
+            <div class="ww-summary-row"><span>Total Reps</span><strong id="wwSumReps">0</strong></div>
+            <div class="ww-summary-row"><span>Est. Calories</span><strong id="wwSumCalories">0 kcal</strong></div>
+            <button class="secondary-btn full" id="wwSavePlanBtn"><i class="bi bi-bookmark-plus-fill"></i> Save as Workout Plan</button>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+  </main>
+</div>
+
+<!-- Log New Workout Modal -->
+<div class="modal-overlay hidden" id="workoutModal">
+  <div class="modal">
+    <div class="modal-head">
+      <h3 id="modalTitle">Log New Workout</h3>
+      <button class="modal-close" id="modalClose">✕</button>
+    </div>
+    <form id="workoutForm" class="modal-body">
+      <input type="hidden" id="workoutId">
+
+      <label>Workout Name
+        <input type="text" id="workoutName" placeholder="e.g. Leg Day" required>
+      </label>
+
+      <div class="form-row">
+        <label>Number of Exercises
+          <input type="number" id="workoutExercises" min="1" placeholder="6" required>
+        </label>
+        <label>Duration (min)
+          <input type="number" id="workoutDuration" min="1" placeholder="30" required>
+        </label>
+      </div>
+
+      <div class="form-row">
+        <label>Calories Burned (kcal)
+          <input type="number" id="workoutCalories" min="0" placeholder="300" required>
+        </label>
+        <label>Muscle Group
+          <select id="workoutMuscle" required>
+            <option value="Chest">Chest</option>
+            <option value="Arms">Arms</option>
+            <option value="Shoulders">Shoulders</option>
+            <option value="Back">Back</option>
+            <option value="Legs">Legs</option>
+            <option value="Abs">Abs</option>
+            <option value="Cardio">Cardio</option>
+          </select>
+        </label>
+      </div>
+
+      <label>Status
+        <select id="workoutStatus">
+          <option value="pending">Pending</option>
+          <option value="completed">Completed</option>
+          <option value="skipped">Skipped</option>
+        </select>
+      </label>
+
+      <div class="modal-actions">
+        <button type="button" class="secondary-btn" id="modalCancel">Cancel</button>
+        <button type="submit" class="primary-btn" id="modalSubmit">Save Workout</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- ============ Add Exercise — Fullscreen Modal ============ -->
+<div class="modal-overlay hidden" id="addExerciseModal">
+  <div class="ae-fullscreen">
+    <div class="ae-header">
+      <h3><i class="bi bi-plus-circle-fill"></i> Add Exercise</h3>
+      <button class="modal-close" id="aeCloseBtn">✕</button>
+    </div>
+    <div class="ae-search-row">
+      <div class="pill search-pill ae-search">🔍
+        <input type="text" id="aeSearchInput" placeholder="Search exercises...">
+      </div>
+    </div>
+    <div class="ae-categories" id="aeCategories"></div>
+    <div class="ae-exercise-grid" id="aeExerciseGrid"></div>
+  </div>
+</div>
+
+<!-- ============ Save as Workout Plan — Modal ============ -->
+<div class="modal-overlay hidden" id="savePlanModal">
+  <div class="modal">
+    <div class="modal-head">
+      <h3><i class="bi bi-bookmark-plus-fill"></i> Save as Workout Plan</h3>
+      <button class="modal-close" id="savePlanCloseBtn">✕</button>
+    </div>
+    <form class="modal-body" id="savePlanForm">
+      <label>Workout Name
+        <input type="text" id="spName" placeholder="e.g. Push Day" required>
+      </label>
+      <label>Description
+        <input type="text" id="spDescription" placeholder="e.g. Chest, shoulders &amp; triceps">
+      </label>
+      <label>Icon
+        <div class="sp-icon-grid" id="spIconGrid"></div>
+      </label>
+      <div class="modal-actions">
+        <button type="button" class="secondary-btn" id="savePlanCancelBtn">Cancel</button>
+        <button type="submit" class="primary-btn">Save Plan</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- ============ Workout History — Modal ============ -->
+<div class="modal-overlay hidden" id="workoutHistoryModal">
+  <div class="modal modal-lg">
+    <div class="modal-head">
+      <h3><i class="bi bi-clock-history"></i> Workout History</h3>
+      <button class="modal-close" id="historyCloseBtn">✕</button>
+    </div>
+    <div class="modal-body" id="workoutHistoryList"></div>
+  </div>
+</div>
+
+<!-- ============ Workout History Detail — Modal ============ -->
+<div class="modal-overlay hidden" id="historyDetailModal">
+  <div class="modal modal-lg">
+    <div class="modal-head">
+      <h3 id="historyDetailName">Workout</h3>
+      <button class="modal-close" id="historyDetailCloseBtn">✕</button>
+    </div>
+    <div class="modal-body" id="historyDetailBody"></div>
+  </div>
+</div>
+
+<!-- ============ Exercise Logger Modal (Redesigned Details & Logger) ============ -->
+<div class="modal-overlay hidden" id="exerciseLoggerModal">
+  <div class="modal modal-xl glass-modal">
+    <div class="modal-head border-0 pb-0">
+      <h3 id="loggerExerciseName" style="font-size:22px; font-weight:800; font-family:'Plus Jakarta Sans',sans-serif;">Exercise Name</h3>
+      <button class="modal-close" id="loggerCloseBtn">✕</button>
+    </div>
+    
+    <div class="modal-body modal-body-split">
+      <!-- Left Column: Video/GIF Preview and Sets Logger -->
+      <div class="modal-split-left">
+        <div class="exercise-preview-container">
+          <img id="loggerGifPreview" src="" alt="Exercise Demo">
+          <video id="loggerVideoPreview" autoplay loop muted playsinline class="hidden"></video>
+          <button type="button" class="btn-fullscreen-preview" id="btnFullscreenPreview" title="Fullscreen"><i class="bi bi-arrows-fullscreen"></i></button>
+        </div>
+        
+        <div class="exercise-badges-row mt-3" id="loggerBadgesRow">
+          <!-- Populated dynamically via JS -->
+        </div>
+
+        <div class="workout-logging-section mt-4">
+          <h4 class="section-title"><i class="bi bi-clipboard2-pulse-fill text-purple"></i> Workout Sets</h4>
+          <div class="table-responsive">
+            <table class="table table-borderless text-white mb-2 logging-table" style="vertical-align:middle;">
+              <thead>
+                <tr style="border-bottom:1px solid rgba(255,255,255,0.06); color:var(--muted); font-size:11px;">
+                  <th>SET</th>
+                  <th class="text-center" style="width: 80px;">REPS</th>
+                  <th class="text-center" style="width: 100px;">WEIGHT (KG)</th>
+                  <th style="min-width: 140px;">NOTES</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody id="loggerSetRows">
+                <!-- Set rows will be dynamically populated -->
+              </tbody>
+            </table>
+          </div>
+          <button type="button" class="btn btn-sm btn-outline-light w-100 py-2 border-dashed" id="loggerAddSetBtn"><i class="bi bi-plus-lg"></i> Add Set</button>
+        </div>
+
+        <div class="modal-actions mt-4 justify-content-start gap-2">
+          <button type="button" class="secondary-btn px-4" id="loggerCancelBtn">Cancel</button>
+          <button type="button" class="primary-btn px-4" id="loggerSubmitBtn">Add To Workout</button>
+        </div>
+      </div>
+
+      <!-- Right Column: Exercise Information Cards -->
+      <div class="modal-split-right">
+        <h4 class="section-title mb-3"><i class="bi bi-info-circle-fill text-purple"></i> Exercise Details</h4>
+        
+        <div class="info-cards-grid">
+          <div class="info-card-premium">
+            <div class="info-card-icon bg-purple-soft text-purple"><i class="bi bi-person-arms-up"></i></div>
+            <div class="info-card-content">
+              <span>Primary Muscle</span>
+              <strong id="infoPrimaryMuscle">—</strong>
+            </div>
+          </div>
+
+          <div class="info-card-premium">
+            <div class="info-card-icon bg-blue-soft text-blue"><i class="bi bi-activity"></i></div>
+            <div class="info-card-content">
+              <span>Secondary Muscles</span>
+              <strong id="infoSecondaryMuscles">—</strong>
+            </div>
+          </div>
+
+          <div class="info-card-premium">
+            <div class="info-card-icon bg-orange-soft text-orange"><i class="bi bi-tools"></i></div>
+            <div class="info-card-content">
+              <span>Equipment</span>
+              <strong id="infoEquipment">—</strong>
+            </div>
+          </div>
+
+          <div class="info-card-premium">
+            <div class="info-card-icon bg-green-soft text-green"><i class="bi bi-speedometer2"></i></div>
+            <div class="info-card-content">
+              <span>Difficulty</span>
+              <strong id="infoDifficulty">—</strong>
+            </div>
+          </div>
+
+          <div class="info-card-premium">
+            <div class="info-card-icon bg-purple-soft text-purple"><i class="bi bi-lightning-fill"></i></div>
+            <div class="info-card-content">
+              <span>Exercise Type</span>
+              <strong id="infoType">Strength</strong>
+            </div>
+          </div>
+
+          <div class="info-card-premium">
+            <div class="info-card-icon bg-blue-soft text-blue"><i class="bi bi-bullseye"></i></div>
+            <div class="info-card-content">
+              <span>Target Area</span>
+              <strong id="infoTarget">—</strong>
+            </div>
+          </div>
+        </div>
+
+        <div class="pro-tip-box mt-4">
+          <div class="pro-tip-title"><i class="bi bi-patch-question-fill text-warning"></i> Pro Tip</div>
+          <p id="infoProTip">—</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div class="toast hidden" id="toast"></div>
+
+<!-- ============ AI Fitness Coach — Floating Launcher ============ -->
+<button class="ai-launcher" id="aiCoachLauncher" title="AI Fitness Coach">
+  <span class="ai-launcher-icon">🤖</span>
+  <span class="ai-launcher-pulse"></span>
+</button>
+
+<!-- ============ AI Fitness Coach — Panel ============ -->
+<div class="coach-overlay hidden" id="coachOverlay">
+  <div class="coach-panel" id="coachPanel">
+    <div class="coach-header">
+      <div class="coach-title">
+        <div class="coach-avatar">🤖</div>
+        <div class="coach-title-text">
+          <strong>AI Fitness Coach</strong>
+          <span class="coach-status"><i class="status-dot"></i>Online</span>
+        </div>
+      </div>
+      <div class="coach-header-actions">
+        <button id="coachHistoryToggle" class="coach-icon-btn" title="Recent Chats">🗂️</button>
+        <button id="coachExportBtn" class="coach-icon-btn" title="Export Chat">⬇️</button>
+        <button id="coachClearBtn" class="coach-icon-btn" title="Clear Chat">🧹</button>
+        <button id="coachCloseBtn" class="coach-icon-btn" title="Close">✕</button>
+      </div>
+    </div>
+
+    <!-- Recent Chats drawer -->
+    <div class="coach-history hidden" id="coachHistory">
+      <div class="coach-history-search">
+        <span>🔍</span>
+        <input type="text" id="chatSearchInput" placeholder="Search conversations...">
+      </div>
+      <button class="primary-btn full" id="newChatBtn">+ New Chat</button>
+      <div class="coach-history-list" id="coachHistoryList"></div>
+    </div>
+
+    <!-- Chat view -->
+    <div class="coach-chat" id="coachChatView">
+      <div class="coach-messages" id="coachMessages"></div>
+
+      <div class="coach-suggestions" id="coachSuggestions">
+        <button class="suggestion-chip" data-action="suggestWorkout">🏋️ Suggest Workout</button>
+        <button class="suggestion-chip" data-action="analyzeProgress">📊 Analyze Progress</button>
+        <button class="suggestion-chip" data-action="checkForm">🧘 Check Form</button>
+        <button class="suggestion-chip" data-action="calorieCalc">🧮 Calorie Calculator</button>
+        <button class="suggestion-chip" data-action="askAnything">💬 Ask Anything</button>
+      </div>
+
+      <form class="coach-input-row" id="coachForm">
+        <input type="text" id="coachInput" placeholder="Ask your coach anything..." autocomplete="off">
+        <button type="submit" class="coach-send" id="coachSend">➤</button>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- ============ Browse All Exercises Modal ============ -->
+<div class="modal-overlay hidden" id="exerciseBrowserModal">
+  <div class="modal modal-xl">
+    <div class="modal-head">
+      <h3>📖 Browse All Exercises</h3>
+      <button class="modal-close" id="browserClose">✕</button>
+    </div>
+    <div class="modal-body browser-body">
+      <div class="browser-controls">
+        <div class="pill search-pill browser-search">🔍
+          <input type="text" id="exerciseSearchInput" placeholder="Search exercises...">
+        </div>
+        <select id="filterMuscle" class="range-select"><option value="">All Muscles</option></select>
+        <select id="filterEquipment" class="range-select"><option value="">All Equipment</option></select>
+        <select id="filterDifficulty" class="range-select">
+          <option value="">All Difficulty</option>
+          <option value="Beginner">Beginner</option>
+          <option value="Intermediate">Intermediate</option>
+          <option value="Advanced">Advanced</option>
+        </select>
+        <select id="filterCategory" class="range-select"><option value="">All Categories</option></select>
+        <select id="sortExercises" class="range-select">
+          <option value="newest">Sort: Newest</option>
+          <option value="az">Sort: A-Z</option>
+          <option value="difficulty">Sort: Difficulty</option>
+          <option value="favorites">Sort: Favorites First</option>
+        </select>
+        <button class="chip-btn fav-filter" id="favoritesOnlyBtn">♥ Favorites Only</button>
+      </div>
+      <div class="exercise-grid" id="exerciseGrid"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ============ Exercise Detail Modal ============ -->
+<div class="modal-overlay hidden" id="exerciseDetailModal">
+  <div class="modal modal-lg">
+    <div class="modal-head">
+      <h3 id="detailName">Exercise Name</h3>
+      <button class="modal-close" id="detailClose">✕</button>
+    </div>
+    <div class="modal-body detail-body" id="detailBody"></div>
+  </div>
+</div>
+
+<!-- ============ Calorie Calculator Modal ============ -->
+<div class="modal-overlay hidden" id="calorieModal">
+  <div class="modal modal-lg">
+    <div class="modal-head">
+      <h3>🧮 Calorie Calculator</h3>
+      <button class="modal-close" id="calorieClose">✕</button>
+    </div>
+    <div class="modal-body calorie-body">
+      <form id="calorieForm" class="calorie-form">
+        <div class="form-row">
+          <label>Age
+            <input type="number" id="calAge" min="10" max="100" placeholder="25" required>
+          </label>
+          <label>Gender
+            <select id="calGender">
+              <option value="male">Male</option>
+              <option value="female">Female</option>
+            </select>
+          </label>
+        </div>
+        <div class="form-row">
+          <label>Height (cm)
+            <input type="number" id="calHeight" min="100" max="250" placeholder="175" required>
+          </label>
+          <label>Weight (kg)
+            <input type="number" id="calWeight" min="30" max="250" placeholder="70" required>
+          </label>
+        </div>
+        <div class="form-row">
+          <label>Activity Level
+            <select id="calActivity">
+              <option value="1.2">Sedentary (little exercise)</option>
+              <option value="1.375">Light (1-3 days/week)</option>
+              <option value="1.55" selected>Moderate (3-5 days/week)</option>
+              <option value="1.725">Active (6-7 days/week)</option>
+              <option value="1.9">Very Active (athlete)</option>
+            </select>
+          </label>
+          <label>Goal
+            <select id="calGoal">
+              <option value="lose">Fat Loss</option>
+              <option value="maintain" selected>Maintain</option>
+              <option value="gain">Muscle Gain</option>
+            </select>
+          </label>
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="secondary-btn" id="calorieHistoryBtn">View History</button>
+          <button type="submit" class="primary-btn">Calculate</button>
+        </div>
+      </form>
+
+      <div class="calorie-result hidden" id="calorieResult"></div>
+      <div class="calorie-history hidden" id="calorieHistoryPanel"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ============ Analyze Progress Modal ============ -->
+<div class="modal-overlay hidden" id="progressModal">
+  <div class="modal modal-lg">
+    <div class="modal-head">
+      <h3>📊 Analyze Progress</h3>
+      <button class="modal-close" id="progressClose">✕</button>
+    </div>
+    <div class="modal-body" id="progressBody"></div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.4/chart.umd.min.js"></script>
+<script src="/static/assets/data/exercises.js?v=3"></script>
+<script src="/static/js/storage.js?v=3"></script>
+<script src="/static/js/timer.js?v=3"></script>
+<script src="/static/js/ui.js?v=3"></script>
+<script src="/static/js/exerciseLibrary.js?v=3"></script>
+<script src="/static/js/workoutBuilder.js?v=3"></script>
+<script src="/static/js/fitness.js?v=3"></script>
+<script type="module" src="/static/js/core/stateManager.js"></script>
+<script type="module" src="/static/js/utils/guard.js"></script>
+<script type="module" src="/static/js/components/navbar.js"></script>
+</body>
+</html>

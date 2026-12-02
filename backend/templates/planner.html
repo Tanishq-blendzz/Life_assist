@@ -1,3 +1,269 @@
-version https://git-lfs.github.com/spec/v1
-oid sha256:8181532597f9108ed411be295b661aa54d972a0fb3a3b16c55a32d9cfba742b2
-size 11657
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LifeAssist AI — Planner</title>
+
+<!-- Bootstrap 5 -->
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+<!-- Bootstrap Icons -->
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css">
+<!-- Google Font -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<!-- Icons -->
+<link rel="stylesheet" href="/static/css/planner.css">
+<script>if(!localStorage.getItem("access_token")){window.location.replace("/login");}</script>
+</head>
+<body>
+
+  <!-- Mobile Topbar (hamburger) -->
+  <div class="mobile-topbar d-lg-none">
+    <button class="hamburger-btn" id="hamburgerBtn" aria-label="Open menu">
+      <i class="bi bi-list"></i>
+    </button>
+    <div class="mobile-logo">
+      <span class="logo-mark"><i class="bi bi-feather"></i></span>
+      <span class="mobile-logo-text">LifeAssist AI</span>
+    </div>
+    <div style="width:40px;"></div>
+  </div>
+
+  <!-- Sidebar overlay for mobile -->
+  <div class="sidebar-overlay" id="sidebarOverlay"></div>
+
+<div class="app-shell">
+
+  <!-- ============ SIDEBAR ============ -->
+  <aside class="sidebar" id="sidebar">
+    <div class="brand">
+      <div class="brand-icon"><i class="bi bi-feather" style="color: var(--purple);"></i></div>
+      <div class="brand-text">
+        <div class="brand-name">LifeAssist AI</div>
+        <div class="brand-tag">Your Journey. Your Life.</div>
+      </div>
+      <button class="sidebar-close d-lg-none" id="sidebarClose" aria-label="Close menu">
+        <i class="bi bi-x-lg"></i>
+      </button>
+    </div>
+
+    <nav class="side-nav">
+      <a href="/" class="side-link" data-page="Dashboard"><i class="bi bi-grid-1x2-fill"></i><span>Dashboard</span></a>
+      <a href="/study-hub" class="side-link" data-page="Study Hub"><i class="bi bi-book"></i><span>Study Hub</span></a>
+      <a href="/fitness" class="side-link" data-page="Fitness Hub"><i class="bi bi-lightning-charge"></i><span>Fitness Hub</span></a>
+      <a href="/nutrition" class="side-link" data-page="Nutrition"><i class="bi bi-egg-fried"></i><span>Nutrition</span></a>
+      <a href="/planner" class="side-link active" data-page="Planner"><i class="bi bi-calendar3"></i><span>Planner</span></a>
+      <a href="/journal" class="side-link" data-page="Journal"><i class="bi bi-journal-text"></i><span>Journal</span></a>
+      <a href="/ai-coach" class="side-link" data-page="AI Coach"><i class="bi bi-robot"></i><span>AI Coach</span></a>
+    </nav>
+
+    <div class="sidebar-footer">
+      <button class="logout-btn" id="logoutBtn">
+        <i class="bi bi-box-arrow-right"></i>
+        <span>Logout</span>
+      </button>
+    </div>
+  </aside>
+
+  <!-- ============ MAIN ============ -->
+  <main class="main-content">
+
+    <!-- ============ NAVBAR ============ -->
+    <header class="topbar">
+      <button class="btn-burger d-lg-none" id="burgerBtn"><i class="bi bi-list"></i></button>
+
+      <div class="page-title-wrap">
+        <h1 class="page-title"><i class="bi bi-calendar2-week"></i> Planner</h1>
+        <p class="page-subtitle">Plan today, achieve tomorrow.</p>
+      </div>
+
+      <div class="topbar-right">
+        <div class="date-pill" id="dateToday"><i class="bi bi-calendar3"></i> <span></span></div>
+
+        <div class="search-wrap">
+          <i class="bi bi-search"></i>
+          <input type="text" id="globalSearch" placeholder="Search tasks, plans...">
+          <div class="search-results" id="searchResults"></div>
+        </div>
+
+        <div class="notif-wrap">
+          <button class="notif-btn" id="notifBtn"><i class="bi bi-bell"></i><span class="notif-badge" id="notifBadge">0</span></button>
+          <div class="notif-dropdown" id="notifDropdown">
+            <div class="notif-head">
+              <span>Notifications</span>
+              <div class="notif-actions">
+                <button id="markAllReadBtn" title="Mark all read"><i class="bi bi-check2-all"></i></button>
+                <button id="clearAllNotifBtn" title="Clear all"><i class="bi bi-trash"></i></button>
+              </div>
+            </div>
+            <div class="notif-list" id="notifList"></div>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- ============ CONTENT ============ -->
+    <div class="content-grid">
+
+      <!-- LEFT / CENTER COLUMN -->
+      <div class="content-main" id="contentMain">
+
+        <!-- What are you planning -->
+        <section class="panel">
+          <h2 class="panel-title">What are you planning?</h2>
+          <p class="panel-sub">Choose a category to create your plan</p>
+
+          <div class="category-grid">
+
+            <div class="category-card cat-study" data-type="Study" tabindex="0">
+              <div class="cat-icon"><i class="bi bi-journal-bookmark-fill"></i></div>
+              <h3>Study Plan</h3>
+              <p>Plan your study sessions, subjects &amp; revision</p>
+              <button class="cat-arrow" aria-label="Open Study Plan"><i class="bi bi-arrow-right"></i></button>
+            </div>
+
+            <div class="category-card cat-fitness" data-type="Fitness" tabindex="0">
+              <div class="cat-icon"><i class="bi bi-suit-heart-fill"></i></div>
+              <h3>Fitness Plan</h3>
+              <p>Plan your workouts, exercises &amp; fitness goals</p>
+              <button class="cat-arrow" aria-label="Open Fitness Plan"><i class="bi bi-arrow-right"></i></button>
+            </div>
+
+            <div class="category-card cat-meal" data-type="Meal" tabindex="0">
+              <div class="cat-icon"><i class="bi bi-egg-fried"></i></div>
+              <h3>Meal Plan</h3>
+              <p>Plan your meals, calories &amp; nutrition</p>
+              <button class="cat-arrow" aria-label="Open Meal Plan"><i class="bi bi-arrow-right"></i></button>
+            </div>
+
+          </div>
+        </section>
+
+        <!-- Your Plans -->
+        <section class="panel">
+          <div class="panel-head-row">
+            <h2 class="panel-title mb-0">Your Plans</h2>
+            <button class="btn-create-plan" id="createPlanBtn"><i class="bi bi-plus-lg"></i> Create Plan</button>
+          </div>
+
+          <div class="plans-grid" id="plansGrid"><!-- injected --></div>
+        </section>
+
+        <!-- Today's Overview -->
+        <section class="panel">
+          <h2 class="panel-title">Today's Overview</h2>
+          <div class="overview-grid" id="overviewGrid"><!-- injected --></div>
+        </section>
+
+        <!-- Planner Statistics -->
+        <section class="panel">
+          <h2 class="panel-title">Planner Statistics</h2>
+          <div class="stats-grid" id="statsGrid"><!-- injected --></div>
+          <div class="weekly-chart-wrap">
+            <canvas id="weeklyChart" height="90"></canvas>
+          </div>
+        </section>
+
+      </div>
+
+      <!-- WORKSPACE VIEW MODAL -->
+      <div class="ws-modal-overlay d-none" id="plannerWorkspace">
+        <div class="ws-modal-content"></div>
+      </div>
+
+      <!-- RIGHT COLUMN — AI COACH -->
+      <aside class="ai-coach-panel">
+        <div class="ai-coach-card">
+          <div class="ai-coach-head">
+            <div class="ai-avatar"><i class="bi bi-robot"></i></div>
+            <div class="ai-head-text">
+              <div class="ai-name">AI Planner Coach</div>
+              <div class="ai-status"><span class="dot-online"></span> Online</div>
+            </div>
+            <div class="ai-head-actions">
+              <button id="searchChatBtn" title="Search chat"><i class="bi bi-search"></i></button>
+              <button id="exportChatBtn" title="Export chat"><i class="bi bi-download"></i></button>
+              <button id="closeAiPanel" title="Close"><i class="bi bi-x-lg"></i></button>
+            </div>
+          </div>
+
+          <div class="ai-chat-search-bar d-none" id="aiChatSearchBar">
+            <i class="bi bi-search"></i>
+            <input type="text" id="aiChatSearchInput" placeholder="Search chat history...">
+          </div>
+
+          <div class="ai-chat-body" id="aiChatBody">
+            <div class="ai-msg ai-msg-bot">
+              <p>Hi Tanishq! 👋</p>
+              <p>Need help making your plan?</p>
+            </div>
+
+            <div class="ai-suggestions" id="aiSuggestions">
+              <button class="ai-suggestion" data-action="study"><i class="bi bi-journal-bookmark"></i><div><strong>Create Study Plan</strong><span>I'll help you plan your study</span></div></button>
+              <button class="ai-suggestion" data-action="workout"><i class="bi bi-suit-heart"></i><div><strong>Create Workout Plan</strong><span>I'll create a workout plan</span></div></button>
+              <button class="ai-suggestion" data-action="meal"><i class="bi bi-egg-fried"></i><div><strong>Create Meal Plan</strong><span>I'll suggest healthy meals</span></div></button>
+              <button class="ai-suggestion" data-action="routine"><i class="bi bi-alarm"></i><div><strong>Daily Routine</strong><span>Plan your entire day</span></div></button>
+              <button class="ai-suggestion" data-action="schedule"><i class="bi bi-calendar2-check"></i><div><strong>Smart Schedule</strong><span>Optimize your time</span></div></button>
+            </div>
+
+            <div id="aiChatHistoryList"></div>
+          </div>
+
+          <div class="ai-chat-input-row">
+            <input type="text" id="aiChatInput" placeholder="Ask anything...">
+            <button id="aiChatSendBtn"><i class="bi bi-send-fill"></i></button>
+          </div>
+        </div>
+      </aside>
+
+    </div>
+  </main>
+</div>
+
+<!-- ============ MODALS ============ -->
+
+<!-- Create / Rename Plan Modal -->
+<div class="modal fade" id="planModal" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="planModalTitle">Create Plan</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="planModalId">
+        <div class="mb-3">
+          <label class="form-label">Plan Name</label>
+          <input type="text" class="form-control" id="planModalName" placeholder="e.g. Revision Sprint">
+        </div>
+        <div class="mb-3">
+          <label class="form-label">Category</label>
+          <select class="form-select" id="planModalCategory">
+            <option value="Study">Study</option>
+            <option value="Fitness">Fitness</option>
+            <option value="Meal">Meal</option>
+          </select>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
+        <button class="btn btn-primary-plan" id="planModalSaveBtn">Save Plan</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- toast container -->
+<div class="toast-stack" id="toastStack"></div>
+
+<!-- Bootstrap JS -->
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<!-- Chart.js -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+<script src="/static/js/planner.js"></script>
+<script type="module" src="/static/js/core/stateManager.js"></script>
+<script type="module" src="/static/js/utils/guard.js"></script>
+<script type="module" src="/static/js/components/navbar.js"></script>
+</body>
+</html>

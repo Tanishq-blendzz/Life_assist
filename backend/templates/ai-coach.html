@@ -1,3 +1,253 @@
-version https://git-lfs.github.com/spec/v1
-oid sha256:fa39aff115c5e0cd7280cdfee843bc889e3d9f5b0830874a756715408a43f528
-size 11181
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>LifeAssist AI — AI Coach</title>
+
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+  <!-- Bootstrap 5 -->
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.3/css/bootstrap.min.css" rel="stylesheet">
+
+  <!-- Bootstrap Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap-icons/1.11.3/font/bootstrap-icons.min.css">
+
+  <!-- Custom CSS -->
+  <link rel="stylesheet" href="/static/css/study.css">
+  <link rel="stylesheet" href="/static/css/ai-coach.css">
+  <script>if(!localStorage.getItem("access_token")){window.location.replace("/login");}</script>
+</head>
+<body>
+
+  <!-- Mobile Topbar (hamburger) -->
+  <div class="mobile-topbar d-lg-none">
+    <button class="hamburger-btn" id="hamburgerBtn" aria-label="Open menu">
+      <i class="bi bi-list"></i>
+    </button>
+    <div class="mobile-logo">
+      <span class="logo-mark"><i class="bi bi-feather"></i></span>
+      <span class="mobile-logo-text">LifeAssist AI</span>
+    </div>
+    <div style="width:40px;"></div>
+  </div>
+
+  <!-- Sidebar overlay for mobile -->
+  <div class="sidebar-overlay" id="sidebarOverlay"></div>
+
+  <div class="app-shell">
+
+    <!-- ============ SIDEBAR ============ -->
+    <aside class="sidebar" id="sidebar">
+      <div class="brand">
+        <div class="brand-icon"><i class="bi bi-feather" style="color: var(--purple);"></i></div>
+        <div class="brand-text">
+          <div class="brand-name">LifeAssist AI</div>
+          <div class="brand-tag">Your Journey. Your Life.</div>
+        </div>
+        <button class="sidebar-close d-lg-none" id="sidebarClose" aria-label="Close menu">
+          <i class="bi bi-x-lg"></i>
+        </button>
+      </div>
+
+      <nav class="side-nav">
+        <a href="/" class="side-link" data-page="Dashboard"><i class="bi bi-grid-1x2-fill"></i><span>Dashboard</span></a>
+        <a href="/study-hub" class="side-link" data-page="Study Hub"><i class="bi bi-book"></i><span>Study Hub</span></a>
+        <a href="/fitness" class="side-link" data-page="Fitness Hub"><i class="bi bi-lightning-charge"></i><span>Fitness Hub</span></a>
+        <a href="/nutrition" class="side-link" data-page="Nutrition"><i class="bi bi-egg-fried"></i><span>Nutrition</span></a>
+        <a href="/planner" class="side-link" data-page="Planner"><i class="bi bi-calendar3"></i><span>Planner</span></a>
+        <a href="/journal" class="side-link" data-page="Journal"><i class="bi bi-journal-text"></i><span>Journal</span></a>
+        <a href="/ai-coach" class="side-link active" data-page="AI Coach"><i class="bi bi-robot"></i><span>AI Coach</span></a>
+      </nav>
+
+      <div class="sidebar-footer">
+        <button class="logout-btn" id="logoutBtn">
+          <i class="bi bi-box-arrow-right"></i>
+          <span>Logout</span>
+        </button>
+      </div>
+    </aside>
+
+    <!-- ============ MAIN CONTENT ============ -->
+    <main class="main-content">
+
+      <!-- Top Navbar -->
+      <header class="topbar">
+        <div class="topbar-welcome">
+          <h1 class="welcome-title">AI Coach <span class="wave">✨</span></h1>
+          <p class="welcome-subtitle">Your personal AI coach for study, fitness, nutrition and more.</p>
+        </div>
+
+        <div class="topbar-date d-none d-md-flex">
+          <i class="bi bi-calendar3"></i>
+          <span id="currentDate">Friday, 17 May 2026</span>
+        </div>
+
+        <div class="topbar-actions">
+          <button class="icon-btn" id="notifBtn" aria-label="Notifications">
+            <i class="bi bi-bell"></i>
+            <span class="notif-badge" id="notifBadge">3</span>
+          </button>
+          <div class="notif-dropdown" id="notifDropdown">
+            <div class="notif-dropdown-header">Notifications</div>
+            <div class="notif-item">
+              <i class="bi bi-trophy-fill notif-icon text-warning"></i>
+              <div>
+                <div class="notif-text">You hit your 7-day study streak!</div>
+                <div class="notif-time">10 min ago</div>
+              </div>
+            </div>
+            <div class="notif-item">
+              <i class="bi bi-cup-straw notif-icon text-info"></i>
+              <div>
+                <div class="notif-text">Time to log your water intake</div>
+                <div class="notif-time">1 hr ago</div>
+              </div>
+            </div>
+            <div class="notif-item">
+              <i class="bi bi-lightning-fill notif-icon text-purple"></i>
+              <div>
+                <div class="notif-text">Custom plan 'Upper Body Power' saved</div>
+                <div class="notif-time">4 hrs ago</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <!-- ============ AI COACH WORKSPACE ============ -->
+      <div class="coach-workspace-layout">
+
+        <!-- Column 1: History sidebar -->
+        <div class="coach-history-sidebar">
+          <button class="new-chat-btn" id="newChatBtn">
+            <i class="bi bi-plus-lg"></i>
+            <span>New Chat</span>
+          </button>
+
+          <div class="history-search">
+            <i class="bi bi-search"></i>
+            <input type="text" id="historySearch" placeholder="Search conversations...">
+          </div>
+
+          <div class="conversations-scroll" id="conversationsScroll">
+            <!-- Populated dynamically via JS: date-grouped, searchable history -->
+          </div>
+        </div>
+
+        <!-- Column 2: Main chat screen -->
+        <div class="coach-chat-area">
+          <div class="chat-scroll-wrapper" id="chatScrollWrapper">
+
+            <!-- Default Welcome Block -->
+            <div class="chat-welcome-block" id="chatWelcomeBlock">
+              <div class="welcome-card">
+                <div class="bot-avatar"><i class="bi bi-robot"></i></div>
+                <div class="welcome-text">
+                  <h3>Hi Tanishq! 👋</h3>
+                  <p>I'm your AI Coach. Ask me anything related to study, fitness, nutrition, productivity or personal growth. How can I help you today?</p>
+                </div>
+              </div>
+
+              <!-- Suggested Prompts Grid -->
+              <div class="suggested-prompts-section">
+                <h4><i class="bi bi-stars"></i> Suggested Prompts</h4>
+                <div class="suggested-prompts-grid" id="suggestedPromptsGrid">
+                  <!-- Populated via JS -->
+                </div>
+              </div>
+            </div>
+
+            <!-- Active Chat Messages Panel -->
+            <div class="chat-messages-panel hidden" id="chatMessagesPanel">
+              <!-- Dynamically rendered messages -->
+            </div>
+
+          </div>
+
+          <!-- Bottom Input Bar -->
+          <div class="chat-input-bar">
+            <div class="input-actions-wrapper">
+              <button class="input-btn" id="btnAttach" title="Attach file"><i class="bi bi-plus-lg"></i></button>
+              <textarea id="chatInput" placeholder="Type your message..." rows="1"></textarea>
+              <button class="input-btn" id="btnVoice" title="Voice input"><i class="bi bi-mic"></i></button>
+              <button class="send-btn" id="btnSend" title="Send message"><i class="bi bi-send-fill"></i></button>
+            </div>
+            <div class="input-disclaimer">AI Coach can make mistakes. Please verify important information.</div>
+          </div>
+        </div>
+
+        <!-- Column 3: Quick Action workspace starters -->
+        <div class="coach-quick-actions">
+          <div class="section-title"><i class="bi bi-lightning-fill text-warning"></i> Quick Actions</div>
+          <div class="quick-actions-list">
+            <button class="action-card" data-prompt="Help me create a detailed 4-week study plan for my exams.">
+              <div class="action-icon bg-blue-soft text-blue"><i class="bi bi-book"></i></div>
+              <div class="action-details">
+                <strong>Study Assistant</strong>
+                <span>Get help with subjects</span>
+              </div>
+              <i class="bi bi-chevron-right card-arrow"></i>
+            </button>
+
+            <button class="action-card" data-prompt="Generate a customized 45-minute gym chest workout with sets, reps, and weight suggestions.">
+              <div class="action-icon bg-green-soft text-green"><i class="bi bi-lightning-charge"></i></div>
+              <div class="action-details">
+                <strong>Fitness Coach</strong>
+                <span>Workouts & fitness advice</span>
+              </div>
+              <i class="bi bi-chevron-right card-arrow"></i>
+            </button>
+
+            <button class="action-card" data-prompt="Suggest a high-protein diet plan for a weight maintaining workout routine.">
+              <div class="action-icon bg-orange-soft text-orange"><i class="bi bi-egg-fried"></i></div>
+              <div class="action-details">
+                <strong>Nutrition Guide</strong>
+                <span>Diet & meal suggestions</span>
+              </div>
+              <i class="bi bi-chevron-right card-arrow"></i>
+            </button>
+
+            <button class="action-card" data-prompt="Give me a quick motivation boost and some positive productivity habits to stay focused.">
+              <div class="action-icon bg-purple-soft text-purple"><i class="bi bi-star"></i></div>
+              <div class="action-details">
+                <strong>Motivation Boost</strong>
+                <span>Stay inspired & focused</span>
+              </div>
+              <i class="bi bi-chevron-right card-arrow"></i>
+            </button>
+
+            <button class="action-card" data-prompt="Help me outline a productivity goal roadmap with weekly milestones.">
+              <div class="action-icon bg-purple-soft text-purple"><i class="bi bi-bullseye"></i></div>
+              <div class="action-details">
+                <strong>Goal Planner</strong>
+                <span>Plan and achieve goals</span>
+              </div>
+              <i class="bi bi-chevron-right card-arrow"></i>
+            </button>
+          </div>
+        </div>
+
+      </div>
+
+    </main>
+  </div>
+
+  <!-- Toast (Shared) -->
+  <div class="toast hidden" id="toast"></div>
+
+  <!-- Markdown rendering: marked.js (parser) + DOMPurify (sanitizer) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/marked/12.0.2/marked.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.1.5/purify.min.js"></script>
+
+  <!-- Scripts -->
+  <script src="/static/js/storage.js"></script>
+  <script src="/static/js/ui.js"></script>
+  <script type="module" src="/static/js/ai-coach.js"></script>
+  <script type="module" src="/static/js/core/stateManager.js"></script>
+  <script type="module" src="/static/js/utils/guard.js"></script>
+  <script type="module" src="/static/js/components/navbar.js"></script>
+</body>
+</html>

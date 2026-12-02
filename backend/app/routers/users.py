@@ -1,3 +1,19 @@
-version https://git-lfs.github.com/spec/v1
-oid sha256:e763d6b80b58b8540e8ef5c2cbaaa271618991266765b115338196d179f107ca
-size 502
+from fastapi import APIRouter, Depends
+
+from app.models import User
+from app.schemas import UserResponse
+from app.utils.security import get_current_user
+
+router = APIRouter(
+    prefix="/users",
+    tags=["Users"]
+)
+
+
+@router.get("/me", response_model=UserResponse)
+def get_me(current_user: User = Depends(get_current_user)):
+    """
+    Returns profile information for the currently authenticated user.
+    Requires a valid JWT token passed in the Authorization header.
+    """
+    return current_user

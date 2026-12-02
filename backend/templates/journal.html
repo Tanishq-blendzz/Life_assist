@@ -1,3 +1,348 @@
-version https://git-lfs.github.com/spec/v1
-oid sha256:3c0afa987d3b42de0574780167e3cd6d6347918b09362830dce78108450ed7f0
-size 15693
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Journal · LifeAssist AI</title>
+
+<!-- Bootstrap 5 -->
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+<!-- Bootstrap Icons -->
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css">
+<!-- Google Font -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+<link rel="stylesheet" href="/static/css/journal.css">
+<script>if(!localStorage.getItem("access_token")){window.location.replace("/login");}</script>
+</head>
+<body>
+  <!-- Mobile Topbar (hamburger) -->
+  <div class="mobile-topbar d-lg-none">
+    <button class="hamburger-btn" id="hamburgerBtn" aria-label="Open menu">
+      <i class="bi bi-list"></i>
+    </button>
+    <div class="mobile-logo">
+      <span class="logo-mark"><i class="bi bi-feather"></i></span>
+      <span class="mobile-logo-text">LifeAssist AI</span>
+    </div>
+    <div style="width:40px;"></div>
+  </div>
+
+  <!-- Sidebar overlay for mobile -->
+  <div class="sidebar-overlay" id="sidebarOverlay"></div>
+
+<div class="app-shell">
+
+  <!-- ================= SIDEBAR ================= -->
+  <aside class="sidebar" id="sidebar">
+    <div class="brand">
+      <div class="brand-icon"><i class="bi bi-feather" style="color: var(--primary);"></i></div>
+      <div class="brand-text">
+        <div class="brand-name">LifeAssist AI</div>
+        <div class="brand-tag">Your Journey. Your Life.</div>
+      </div>
+      <button class="sidebar-close d-lg-none" id="sidebarClose" aria-label="Close menu">
+        <i class="bi bi-x-lg"></i>
+      </button>
+    </div>
+
+    <nav class="side-nav">
+      <a href="/" class="side-link" data-page="Dashboard"><i class="bi bi-grid-1x2-fill"></i><span>Dashboard</span></a>
+      <a href="/study-hub" class="side-link" data-page="Study Hub"><i class="bi bi-book"></i><span>Study Hub</span></a>
+      <a href="/fitness" class="side-link" data-page="Fitness Hub"><i class="bi bi-lightning-charge"></i><span>Fitness Hub</span></a>
+      <a href="/nutrition" class="side-link" data-page="Nutrition"><i class="bi bi-egg-fried"></i><span>Nutrition</span></a>
+      <a href="/planner" class="side-link" data-page="Planner"><i class="bi bi-calendar3"></i><span>Planner</span></a>
+      <a href="/journal" class="side-link active" data-page="Journal"><i class="bi bi-journal-text"></i><span>Journal</span></a>
+      <a href="/ai-coach" class="side-link" data-page="AI Coach"><i class="bi bi-robot"></i><span>AI Coach</span></a>
+    </nav>
+
+    <div class="sidebar-footer">
+      <button class="logout-btn" id="logoutBtn">
+        <i class="bi bi-box-arrow-right"></i>
+        <span>Logout</span>
+      </button>
+    </div>
+  </aside>
+
+  <!-- ================= MAIN ================= -->
+  <main class="main-content">
+
+    <!-- Topbar -->
+    <header class="topbar">
+      <div class="topbar-title">
+        <h1>Journal</h1>
+        <p>Write your thoughts, reflect and grow.</p>
+      </div>
+
+      <div class="topbar-actions">
+        <div class="date-pill" id="livePill">
+          <i class="bi bi-calendar3"></i>
+          <span id="liveDate">Loading date…</span>
+        </div>
+
+        <div class="search-wrap">
+          <i class="bi bi-search"></i>
+          <input type="text" id="searchInput" class="search-input" placeholder="Search journal entries..." aria-label="Search journal entries">
+        </div>
+
+        <div class="notif-wrap">
+          <button class="notif-btn" id="notifBtn" aria-label="Notifications" aria-haspopup="true" aria-expanded="false">
+            <i class="bi bi-bell"></i>
+            <span class="notif-badge" id="notifBadge">0</span>
+          </button>
+
+          <div class="notif-panel" id="notifPanel">
+            <div class="notif-panel-head">
+              <span>Notifications</span>
+              <button class="link-btn" id="clearAllNotifs">Clear all</button>
+            </div>
+            <div class="notif-list" id="notifList"></div>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- Content grid -->
+    <div class="content-grid">
+
+      <!-- ===== Today's Journal ===== -->
+      <section class="panel editor-panel">
+        <div class="panel-head">
+          <div class="panel-head-icon"><i class="bi bi-calendar-check"></i></div>
+          <div>
+            <h2>Today's Journal</h2>
+            <p id="editorDateSub">—</p>
+          </div>
+          <div class="unsaved-indicator" id="unsavedIndicator">
+            <span class="dot"></span> Unsaved changes
+          </div>
+        </div>
+
+        <input type="text" id="journalTitle" class="title-input" placeholder="Enter a title for your journal..." aria-label="Journal title">
+
+        <textarea id="journalContent" class="content-area" placeholder="Write your thoughts here..." aria-label="Journal content"></textarea>
+
+        <div class="editor-meta">
+          <div class="meta-item"><i class="bi bi-type"></i><span id="wordCount">0</span> words</div>
+          <div class="meta-item"><i class="bi bi-fonts"></i><span id="charCount">0</span> characters</div>
+          <div class="meta-item"><i class="bi bi-clock-history"></i><span id="readTime">0 min</span> read</div>
+          <div class="meta-item autosave-item"><i class="bi bi-cloud-check"></i><span id="autosaveLabel">All changes saved</span></div>
+        </div>
+
+        <div class="mood-selector-wrap">
+          <button class="mood-trigger" id="moodTrigger">
+            <span id="moodTriggerEmoji">🙂</span>
+            <span id="moodTriggerLabel">How are you feeling?</span>
+            <i class="bi bi-chevron-down"></i>
+          </button>
+
+          <div class="mood-chip-panel" id="moodPanel">
+            <button class="mood-chip" data-mood="Happy" data-emoji="😊"><span>😊</span>Happy</button>
+            <button class="mood-chip" data-mood="Excited" data-emoji="😁"><span>😁</span>Excited</button>
+            <button class="mood-chip" data-mood="Calm" data-emoji="😌"><span>😌</span>Calm</button>
+            <button class="mood-chip" data-mood="Grateful" data-emoji="🥰"><span>🥰</span>Grateful</button>
+            <button class="mood-chip" data-mood="Confident" data-emoji="😎"><span>😎</span>Confident</button>
+            <button class="mood-chip" data-mood="Motivated" data-emoji="🤩"><span>🤩</span>Motivated</button>
+            <button class="mood-chip" data-mood="Tired" data-emoji="😴"><span>😴</span>Tired</button>
+            <button class="mood-chip" data-mood="Sad" data-emoji="😔"><span>😔</span>Sad</button>
+            <button class="mood-chip" data-mood="Angry" data-emoji="😡"><span>😡</span>Angry</button>
+            <button class="mood-chip" data-mood="Stressed" data-emoji="😰"><span>😰</span>Stressed</button>
+          </div>
+        </div>
+
+        <div class="editor-footer">
+          <button class="btn-clear" id="clearBtn"><i class="bi bi-trash"></i> Clear</button>
+          <div class="footer-right">
+            <span class="word-badge"><span id="wordCountFooter">0</span> words</span>
+            <button class="btn-save" id="saveBtn"><i class="bi bi-floppy"></i> Save Journal</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===== Your Journals ===== -->
+      <section class="panel list-panel">
+        <div class="list-panel-head">
+          <h2>Your Journals <span class="count-pill" id="journalCount">0</span></h2>
+
+          <div class="filter-wrap">
+            <button class="icon-btn" id="filterBtn" aria-haspopup="true" aria-expanded="false" aria-label="Filter journals">
+              <i class="bi bi-sliders"></i>
+            </button>
+            <div class="filter-panel" id="filterPanel">
+              <div class="filter-group">
+                <div class="filter-label">Sort</div>
+                <button class="filter-option" data-filter="newest">Newest First</button>
+                <button class="filter-option" data-filter="oldest">Oldest First</button>
+              </div>
+              <div class="filter-group">
+                <div class="filter-label">Show</div>
+                <button class="filter-option" data-filter="all">All</button>
+                <button class="filter-option" data-filter="favorites">Favorites</button>
+                <button class="filter-option" data-filter="pinned">Pinned</button>
+                <button class="filter-option" data-filter="archived">Archived</button>
+              </div>
+              <div class="filter-group">
+                <div class="filter-label">Mood</div>
+                <select class="mood-filter-select" id="moodFilterSelect">
+                  <option value="">All Moods</option>
+                  <option value="Happy">😊 Happy</option>
+                  <option value="Excited">😁 Excited</option>
+                  <option value="Calm">😌 Calm</option>
+                  <option value="Grateful">🥰 Grateful</option>
+                  <option value="Confident">😎 Confident</option>
+                  <option value="Motivated">🤩 Motivated</option>
+                  <option value="Tired">😴 Tired</option>
+                  <option value="Sad">😔 Sad</option>
+                  <option value="Angry">😡 Angry</option>
+                  <option value="Stressed">😰 Stressed</option>
+                </select>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="journal-list" id="journalList">
+          <!-- loading skeleton / cards / empty state injected here -->
+        </div>
+
+        <button class="view-all-btn" id="viewAllBtn">View All Journals <i class="bi bi-arrow-right"></i></button>
+      </section>
+    </div>
+
+    <!-- ===== Statistics ===== -->
+    <section class="panel stats-panel">
+      <div class="stats-head">
+        <h2><i class="bi bi-graph-up-arrow"></i> Statistics</h2>
+        <p>Your journaling journey at a glance.</p>
+      </div>
+
+      <div class="stats-grid">
+        <div class="stat-card">
+          <div class="stat-icon stat-icon-purple"><i class="bi bi-journals"></i></div>
+          <div class="stat-value" data-count="0" id="statTotal">0</div>
+          <div class="stat-label">Total Journals</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-icon stat-icon-blue"><i class="bi bi-pencil-square"></i></div>
+          <div class="stat-value" data-count="0" id="statTodayWords">0</div>
+          <div class="stat-label">Today's Words</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-icon stat-icon-green"><i class="bi bi-calendar-week"></i></div>
+          <div class="stat-value" data-count="0" id="statWeekWords">0</div>
+          <div class="stat-label">Weekly Words</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-icon stat-icon-orange"><i class="bi bi-calendar-month"></i></div>
+          <div class="stat-value" data-count="0" id="statMonthWords">0</div>
+          <div class="stat-label">Monthly Words</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-icon stat-icon-red"><i class="bi bi-fire"></i></div>
+          <div class="stat-value" data-count="0" id="statStreak">0</div>
+          <div class="stat-label">Current Streak</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-icon stat-icon-gold"><i class="bi bi-trophy"></i></div>
+          <div class="stat-value" data-count="0" id="statLongestStreak">0</div>
+          <div class="stat-label">Longest Streak</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-icon stat-icon-teal"><i class="bi bi-bar-chart-line"></i></div>
+          <div class="stat-value" data-count="0" id="statAvgWords">0</div>
+          <div class="stat-label">Average Words</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-icon stat-icon-pink"><i class="bi bi-star-fill"></i></div>
+          <div class="stat-value" data-count="0" id="statFavorites">0</div>
+          <div class="stat-label">Favorite Journals</div>
+        </div>
+      </div>
+
+      <div class="rings-row">
+        <div class="ring-card">
+          <div class="ring" id="weeklyRing">
+            <span id="weeklyRingLabel">0%</span>
+          </div>
+          <div class="ring-caption">Weekly Goal<br><small>(700 words)</small></div>
+        </div>
+        <div class="ring-card">
+          <div class="ring" id="streakRing">
+            <span id="streakRingLabel">0%</span>
+          </div>
+          <div class="ring-caption">Streak Progress<br><small>(7-day goal)</small></div>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<!-- Rename Modal -->
+<div class="custom-modal-overlay" id="renameModal">
+  <div class="custom-modal">
+    <h3>Rename Journal</h3>
+    <input type="text" id="renameInput" class="rename-input" placeholder="Journal title">
+    <div class="modal-actions">
+      <button class="btn-modal-cancel" id="renameCancel">Cancel</button>
+      <button class="btn-modal-confirm" id="renameConfirm">Save</button>
+    </div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div class="toast-stack" id="toastStack"></div>
+
+<!-- ============ AI Journal Coach — Floating Launcher ============ -->
+<button class="ai-launcher" id="aiCoachLauncher" title="AI Journal Coach">
+  <span class="ai-launcher-icon">🤖</span>
+  <span class="ai-launcher-pulse"></span>
+</button>
+
+<!-- ============ AI Journal Coach — Panel ============ -->
+<div class="coach-overlay hidden" id="coachOverlay">
+  <div class="coach-panel" id="coachPanel">
+    <div class="coach-header">
+      <div class="coach-title">
+        <div class="coach-avatar">🤖</div>
+        <div class="coach-title-text">
+          <strong>AI Journal Coach</strong>
+          <span class="coach-status"><i class="status-dot"></i>Online</span>
+        </div>
+      </div>
+      <div class="coach-header-actions">
+        <button id="coachClearBtn" class="coach-icon-btn" title="Clear Chat">🧹</button>
+        <button id="coachCloseBtn" class="coach-icon-btn" title="Close">✕</button>
+      </div>
+    </div>
+
+    <!-- Chat view -->
+    <div class="coach-chat" id="coachChatView">
+      <div class="coach-messages" id="coachMessages">
+        <div class="msg-row bot">
+          <div class="msg-avatar">🤖</div>
+          <div class="msg-bubble">Welcome to your private journaling space. What is on your mind today? I can help with prompts, reflections, and mood insights.</div>
+        </div>
+      </div>
+
+      <div class="coach-suggestions" id="coachSuggestions">
+        <button class="suggestion-chip" data-action="prompt">📝 Reflection Prompt</button>
+        <button class="suggestion-chip" data-action="mood">💭 Analyze Mood</button>
+        <button class="suggestion-chip" data-action="motivate">✨ Motivate Me</button>
+      </div>
+
+      <form class="coach-input-row" id="coachForm">
+        <input type="text" id="coachInput" placeholder="Ask your coach anything..." autocomplete="off">
+        <button type="submit" class="coach-send" id="coachSend">➤</button>
+      </form>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="/static/js/journal.js"></script>
+<script type="module" src="/static/js/core/stateManager.js"></script>
+<script type="module" src="/static/js/utils/guard.js"></script>
+<script type="module" src="/static/js/components/navbar.js"></script>
+</body>
+</html>

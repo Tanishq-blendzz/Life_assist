@@ -1,3 +1,233 @@
-version https://git-lfs.github.com/spec/v1
-oid sha256:fbb9d72e131af9995689350f3088e50f8e009bd090f59a430f0c5f35103441f6
-size 9121
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Welcome Back — LifeAssist AI</title>
+  <meta name="description" content="Login to LifeAssist AI to continue tracking your progress, habits and goals." />
+
+  <!-- Bootstrap 5 -->
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.3/css/bootstrap.min.css" rel="stylesheet" />
+  <!-- Bootstrap Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap-icons/1.11.3/font/bootstrap-icons.min.css" />
+  <!-- Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
+
+  <!-- Login CSS -->
+  <link rel="stylesheet" href="/static/css/login.css" />
+</head>
+<body>
+
+  <!-- Ambient background -->
+  <div class="ambient-bg" aria-hidden="true">
+    <div class="blob blob-1"></div>
+    <div class="blob blob-2"></div>
+    <div class="blob blob-3"></div>
+    <div class="grid-dots grid-dots-1"></div>
+    <div class="grid-dots grid-dots-2"></div>
+  </div>
+
+  <button class="theme-toggle" id="themeToggle" type="button" aria-label="Toggle light mode">
+    <i class="bi bi-sun-fill"></i>
+    <span>Light Mode</span>
+  </button>
+
+  <main class="auth-shell">
+
+    <!-- ============ LEFT PANEL ============ -->
+    <section class="left-panel" aria-label="LifeAssist AI introduction">
+
+      <div class="brand-row fade-up" style="--d:0">
+        <span class="brand-mark"><i class="bi bi-feather"></i></span>
+        <div class="brand-text">
+          <span class="brand-name">LifeAssist <strong>AI</strong></span>
+          <span class="brand-tagline">Your Journey. Your Life.</span>
+        </div>
+      </div>
+
+      <h1 class="hero-heading fade-up" style="--d:1">
+        Your Journey.<br />
+        <span class="text-gradient">Your Life.</span>
+      </h1>
+
+      <p class="hero-subtitle fade-up" style="--d:2">
+        Track your progress, build better habits, and achieve the best
+        version of yourself with AI by your side.
+      </p>
+
+      <ul class="feature-grid fade-up" style="--d:3">
+        <li class="feature-card">
+          <span class="feature-icon icon-blue"><i class="bi bi-graph-up-arrow"></i></span>
+          <div>
+            <p class="feature-title">Track Progress</p>
+            <p class="feature-desc">Monitor daily activities and growth.</p>
+          </div>
+        </li>
+        <li class="feature-card">
+          <span class="feature-icon icon-green"><i class="bi bi-lightning-charge-fill"></i></span>
+          <div>
+            <p class="feature-title">Fitness Hub</p>
+            <p class="feature-desc">AI workouts, plans and tracking.</p>
+          </div>
+        </li>
+        <li class="feature-card">
+          <span class="feature-icon icon-orange"><i class="bi bi-egg-fried"></i></span>
+          <div>
+            <p class="feature-title">Nutrition Tracking</p>
+            <p class="feature-desc">Calories, protein, water and meals.</p>
+          </div>
+        </li>
+        <li class="feature-card">
+          <span class="feature-icon icon-indigo"><i class="bi bi-journal-bookmark-fill"></i></span>
+          <div>
+            <p class="feature-title">Study Hub</p>
+            <p class="feature-desc">Focus sessions, flashcards, notes.</p>
+          </div>
+        </li>
+        <li class="feature-card">
+          <span class="feature-icon icon-violet"><i class="bi bi-cpu-fill"></i></span>
+          <div>
+            <p class="feature-title">AI Powered</p>
+            <p class="feature-desc">Personalized coaching for you.</p>
+          </div>
+        </li>
+        <li class="feature-card">
+          <span class="feature-icon icon-pink"><i class="bi bi-calendar-check-fill"></i></span>
+          <div>
+            <p class="feature-title">Smart Planner</p>
+            <p class="feature-desc">Organize your day, hit your goals.</p>
+          </div>
+        </li>
+      </ul>
+
+      <div class="illustration-wrap fade-up" style="--d:4" aria-hidden="true">
+        <div class="illustration-glow"></div>
+
+        <div class="float-card card-calories">
+          <span class="fc-icon fc-orange"><i class="bi bi-fire"></i></span>
+          <div>
+            <p class="fc-label">Calories</p>
+            <p class="fc-value">1,840 <span>kcal</span></p>
+            <p class="fc-trend up"><i class="bi bi-arrow-up-short"></i>12%</p>
+          </div>
+        </div>
+
+        <div class="float-card card-protein">
+          <span class="fc-icon fc-green"><i class="bi bi-egg-fried"></i></span>
+          <div>
+            <p class="fc-label">Protein</p>
+            <p class="fc-value">120 <span>g</span></p>
+            <p class="fc-trend up"><i class="bi bi-arrow-up-short"></i>15%</p>
+          </div>
+        </div>
+
+        <div class="float-card card-study">
+          <span class="fc-icon fc-blue"><i class="bi bi-book-half"></i></span>
+          <div>
+            <p class="fc-label">Study Time</p>
+            <p class="fc-value">4.2 <span>hrs</span></p>
+            <p class="fc-trend up"><i class="bi bi-arrow-up-short"></i>18%</p>
+          </div>
+        </div>
+
+        <div class="float-card card-goal">
+          <span class="fc-icon fc-violet"><i class="bi bi-bullseye"></i></span>
+          <div>
+            <p class="fc-label">Today's Goal</p>
+            <p class="fc-value">86<span>%</span></p>
+          </div>
+        </div>
+
+        <!-- 3D Character Illustration -->
+        <img src="/static/assets/auth_3d_hero.png" alt="LifeAssist AI 3D Hero Illustration" class="character-illo-3d" />
+      </div>
+
+      <div class="security-card fade-up" style="--d:5">
+        <span class="security-icon"><i class="bi bi-shield-lock-fill"></i></span>
+        <div>
+          <p class="security-title">Your data is secure and private</p>
+          <p class="security-desc">We protect your information with industry-standard security.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ RIGHT PANEL ============ -->
+    <section class="right-panel" aria-label="Login form">
+      <div class="login-card fade-up" style="--d:1">
+
+        <div class="login-icon">
+          <i class="bi bi-feather"></i>
+        </div>
+
+        <h2 class="login-heading">Welcome Back <span class="wave">👋</span></h2>
+        <p class="login-subtitle">Login to continue your journey.</p>
+
+        <form id="loginForm" novalidate>
+
+          <div class="mb-3 form-field">
+            <label for="email" class="form-label">Email Address</label>
+            <div class="input-wrap">
+              <i class="bi bi-envelope-fill input-icon" aria-hidden="true"></i>
+              <input
+                type="email"
+                class="form-control"
+                id="email"
+                name="email"
+                placeholder="Enter your email address"
+                autocomplete="email"
+                required
+                autofocus
+              />
+            </div>
+            <div class="invalid-feedback">Please enter a valid email address.</div>
+          </div>
+
+          <div class="mb-2 form-field">
+            <label for="password" class="form-label">Password</label>
+            <div class="input-wrap">
+              <i class="bi bi-lock-fill input-icon" aria-hidden="true"></i>
+              <input
+                type="password"
+                class="form-control"
+                id="password"
+                name="password"
+                placeholder="Enter your password"
+                autocomplete="current-password"
+                required
+                minlength="6"
+              />
+              <button class="pwd-toggle" type="button" id="pwdToggle" aria-label="Show password" aria-pressed="false">
+                <i class="bi bi-eye-fill"></i>
+              </button>
+            </div>
+            <div class="invalid-feedback">Password must be at least 6 characters.</div>
+          </div>
+
+          <div class="form-row-between">
+            <div class="form-check">
+              <input class="form-check-input" type="checkbox" id="rememberMe" checked />
+              <label class="form-check-label" for="rememberMe">Remember Me</label>
+            </div>
+            <a href="#" class="forgot-link" onclick="alert('Password reset link will be sent to your email.'); return false;">Forgot Password?</a>
+          </div>
+
+          <button type="submit" class="btn btn-primary-gradient" id="submitBtn">
+            <span class="btn-label">Login</span>
+            <i class="bi bi-arrow-right btn-arrow"></i>
+            <span class="btn-spinner" aria-hidden="true"></span>
+          </button>
+
+          <div class="status-message" id="statusMessage" role="status" aria-live="polite"></div>
+
+          <p class="signup-line">
+            Don't have an account? <a href="/signup">Create Account</a>
+          </p>
+        </form>
+      </div>
+    </section>
+  </main>
+
+  <script type="module" src="/static/js/login.js"></script>
+</body>
+</html>

@@ -1,3 +1,426 @@
-version https://git-lfs.github.com/spec/v1
-oid sha256:c13e31d79f020ead575dfa98b62f11c47e172ad06aef876d1167fc7d0383d147
-size 19724
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LifeAssist AI — Dashboard</title>
+
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+  <!-- Bootstrap 5 -->
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.3/css/bootstrap.min.css" rel="stylesheet">
+
+  <!-- Bootstrap Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap-icons/1.11.3/font/bootstrap-icons.min.css">
+
+  <!-- Custom CSS -->
+  <link rel="stylesheet" href="/static/css/study.css">
+  <script>if(!localStorage.getItem("access_token")){window.location.replace("/login");}</script>
+</head>
+<body>
+
+  <!-- Mobile Topbar (hamburger) -->
+  <div class="mobile-topbar d-lg-none">
+    <button class="hamburger-btn" id="hamburgerBtn" aria-label="Open menu">
+      <i class="bi bi-list"></i>
+    </button>
+    <div class="mobile-logo">
+      <span class="logo-mark"><i class="bi bi-feather"></i></span>
+      <span class="mobile-logo-text">LifeAssist AI</span>
+    </div>
+    <div style="width:40px;"></div>
+  </div>
+
+  <!-- Sidebar overlay for mobile -->
+  <div class="sidebar-overlay" id="sidebarOverlay"></div>
+
+  <div class="app-shell">
+
+    <!-- ============ SIDEBAR ============ -->
+    <aside class="sidebar" id="sidebar">
+      <div class="brand">
+        <div class="brand-icon"><i class="bi bi-feather" style="color: var(--purple);"></i></div>
+        <div class="brand-text">
+          <div class="brand-name">LifeAssist AI</div>
+          <div class="brand-tag">Your Journey. Your Life.</div>
+        </div>
+        <button class="sidebar-close d-lg-none" id="sidebarClose" aria-label="Close menu">
+          <i class="bi bi-x-lg"></i>
+        </button>
+      </div>
+
+      <nav class="side-nav">
+        <a href="/" class="side-link active" data-page="Dashboard"><i class="bi bi-grid-1x2-fill"></i><span>Dashboard</span></a>
+        <a href="/study-hub" class="side-link" data-page="Study Hub"><i class="bi bi-book"></i><span>Study Hub</span></a>
+        <a href="/fitness" class="side-link" data-page="Fitness Hub"><i class="bi bi-lightning-charge"></i><span>Fitness Hub</span></a>
+        <a href="/nutrition" class="side-link" data-page="Nutrition"><i class="bi bi-egg-fried"></i><span>Nutrition</span></a>
+        <a href="/planner" class="side-link" data-page="Planner"><i class="bi bi-calendar3"></i><span>Planner</span></a>
+        <a href="/journal" class="side-link" data-page="Journal"><i class="bi bi-journal-text"></i><span>Journal</span></a>
+        <a href="/ai-coach" class="side-link" data-page="AI Coach"><i class="bi bi-robot"></i><span>AI Coach</span></a>
+      </nav>
+
+      <div class="sidebar-footer">
+        <button class="logout-btn" id="logoutBtn">
+          <i class="bi bi-box-arrow-right"></i>
+          <span>Logout</span>
+        </button>
+      </div>
+    </aside>
+
+    <!-- ============ MAIN CONTENT ============ -->
+    <main class="main-content">
+
+      <!-- Top Navbar -->
+      <header class="topbar">
+        <div class="topbar-welcome">
+          <h1 class="welcome-title">Welcome back, <span id="welcomeUserName">User</span>! <span class="wave">👋</span></h1>
+          <p class="welcome-subtitle">Track. Improve. Achieve. Repeat.</p>
+        </div>
+
+        <div class="topbar-date d-none d-md-flex">
+          <i class="bi bi-calendar3"></i>
+          <span id="currentDate">Friday, 17 May 2026</span>
+        </div>
+
+        <div class="topbar-search">
+          <i class="bi bi-search"></i>
+          <input type="text" id="searchInput" placeholder="Search anything..." aria-label="Search" />
+        </div>
+
+        <div class="topbar-actions">
+          <button class="icon-btn" id="notifBtn" aria-label="Notifications">
+            <i class="bi bi-bell"></i>
+            <span class="notif-badge" id="notifBadge">3</span>
+          </button>
+          <div class="notif-dropdown" id="notifDropdown">
+            <div class="notif-dropdown-header">Notifications</div>
+            <div class="notif-item">
+              <i class="bi bi-trophy-fill notif-icon text-warning"></i>
+              <div>
+                <div class="notif-text">You hit your 7-day study streak!</div>
+                <div class="notif-time">10 min ago</div>
+              </div>
+            </div>
+            <div class="notif-item">
+              <i class="bi bi-cup-straw notif-icon text-info"></i>
+              <div>
+                <div class="notif-text">Time to log your water intake</div>
+                <div class="notif-time">1 hr ago</div>
+              </div>
+            </div>
+            <div class="notif-item">
+              <i class="bi bi-heart-pulse-fill notif-icon text-danger"></i>
+              <div>
+                <div class="notif-text">Fitness Coach sent you a new plan</div>
+                <div class="notif-time">3 hrs ago</div>
+              </div>
+            </div>
+          </div>
+
+          <button class="icon-btn" id="darkModeBtn" aria-label="Toggle dark mode">
+            <i class="bi bi-moon-stars"></i>
+          </button>
+        </div>
+      </header>
+
+      <!-- Statistics Cards -->
+      <section class="stats-grid fade-up">
+
+        <!-- Study Card -->
+        <div class="stat-card">
+          <div class="stat-icon-circle bg-purple-soft">
+            <i class="bi bi-book-half text-purple"></i>
+          </div>
+          <div class="stat-label">Study Hours</div>
+          <div class="stat-value"><span class="counter" id="studyHoursValue">0</span><span class="stat-unit"> hrs</span></div>
+          <div class="stat-goal" id="studyGoalValue">/ 6 hrs goal</div>
+          <div class="progress-track">
+            <div class="progress-fill bg-purple" id="studyProgressFill" style="width: 0%;"></div>
+          </div>
+          <div class="stat-meta mt-2 text-muted small text-truncate" id="recentSubjectLabel" style="max-width: 100%;">Recent: None</div>
+        </div>
+
+        <!-- Workout Card -->
+        <div class="stat-card">
+          <div class="stat-icon-circle bg-green-soft">
+            <i class="bi bi-lightning-charge-fill text-green"></i>
+          </div>
+          <div class="stat-label">Workout</div>
+          <div class="stat-value"><span class="counter" id="workoutDurationValue">0</span><span class="stat-unit"> mins</span></div>
+          <div class="stat-goal" id="workoutGoalValue">Workout: None</div>
+          <div class="progress-track">
+            <div class="progress-fill bg-green" id="workoutProgressFill" style="width: 0%;"></div>
+          </div>
+          <div class="stat-meta mt-2 text-muted small text-truncate" id="fitnessMetaLabel" style="max-width: 100%;">0 sets · 0 exercises</div>
+        </div>
+
+        <!-- Protein Card -->
+        <div class="stat-card">
+          <div class="stat-icon-circle bg-orange-soft">
+            <i class="bi bi-egg-fried text-orange"></i>
+          </div>
+          <div class="stat-label">Protein</div>
+          <div class="stat-value"><span class="counter" id="proteinValue">0</span><span class="stat-unit">g</span></div>
+          <div class="stat-goal" id="proteinGoalValue">/ 150g goal</div>
+          <div class="progress-track">
+            <div class="progress-fill bg-orange" id="proteinProgressFill" style="width: 0%;"></div>
+          </div>
+          <div class="stat-meta mt-2 text-muted small text-truncate" id="proteinMetaLabel" style="max-width: 100%;">0 meals logged</div>
+        </div>
+
+        <!-- Calories Card -->
+        <div class="stat-card">
+          <div class="stat-icon-circle bg-purple-soft">
+            <i class="bi bi-fire text-purple"></i>
+          </div>
+          <div class="stat-label">Calories</div>
+          <div class="stat-value"><span class="counter" id="caloriesValue">0</span><span class="stat-unit"> kcal</span></div>
+          <div class="stat-goal" id="caloriesGoalValue">/ 2400 kcal goal</div>
+          <div class="progress-track">
+            <div class="progress-fill bg-purple" id="caloriesProgressFill" style="width: 0%;"></div>
+          </div>
+          <div class="stat-meta mt-2 text-muted small text-truncate" id="caloriesMetaLabel" style="max-width: 100%;">Calories today</div>
+        </div>
+
+        <!-- Water Card -->
+        <div class="stat-card">
+          <div class="stat-icon-circle bg-blue-soft">
+            <i class="bi bi-droplet-fill text-blue"></i>
+          </div>
+          <div class="stat-label">Water Intake</div>
+          <div class="stat-value"><span class="counter" id="waterIntakeValue">0</span><span class="stat-unit"> L</span></div>
+          <div class="stat-goal" id="waterGoalValue">/ 3 L goal</div>
+          <div class="progress-track">
+            <div class="progress-fill bg-blue" id="waterProgressFill" style="width: 0%;"></div>
+          </div>
+          <div class="stat-meta mt-2 text-muted small" id="waterMetaLabel">Hydrated</div>
+        </div>
+
+      </section>
+
+      <!-- Middle Grid: Today's Plan + Weekly Progress + AI Coach -->
+      <section class="middle-grid fade-up">
+
+        <!-- Today's Plan -->
+        <div class="panel plan-panel">
+          <div class="panel-header">
+            <div>
+              <h2 class="panel-title"><i class="bi bi-calendar-check"></i> Today's Plan</h2>
+              <p class="panel-subtitle text-muted small" id="plannerTasksSummary" style="margin: 0; font-size: 12px;">0 tasks today</p>
+            </div>
+            <a href="/planner" class="btn-link text-decoration-none">View All</a>
+          </div>
+          <ul class="task-list" id="taskList">
+            <li class="task-item" data-done="true">
+              <div class="task-icon-box bg-purple-soft"><i class="bi bi-mortarboard text-purple"></i></div>
+              <div class="task-info">
+                <div class="task-time">9:00 AM – 11:00 AM</div>
+                <div class="task-title">DBMS Chapter 3</div>
+              </div>
+              <button class="task-status-btn" aria-label="Toggle task complete">
+                <i class="bi bi-check-circle-fill"></i>
+              </button>
+            </li>
+          </ul>
+        </div>
+
+        <!-- Weekly Progress -->
+        <div class="panel chart-panel">
+          <div class="panel-header">
+            <h2 class="panel-title"><i class="bi bi-graph-up"></i> Weekly Progress</h2>
+            <select class="week-select" id="weekSelect">
+              <option>This Week</option>
+              <option>Last Week</option>
+              <option>Last 30 Days</option>
+            </select>
+          </div>
+          <div class="chart-legend">
+            <span class="legend-item"><span class="dot bg-purple"></span> Study (hrs)</span>
+            <span class="legend-item"><span class="dot bg-green"></span> Workout (hrs)</span>
+            <span class="legend-item"><span class="dot bg-orange"></span> Protein (g)</span>
+          </div>
+          <div class="chart-wrap">
+            <canvas id="weeklyChart"></canvas>
+          </div>
+        </div>
+
+        <!-- AI Coach Panel -->
+        <div class="panel coach-panel">
+          <div class="panel-header">
+            <div>
+              <h2 class="panel-title"><i class="bi bi-robot"></i> AI Coach</h2>
+              <p class="panel-subtitle">Always here to help you!</p>
+            </div>
+            <div class="coach-header-actions">
+              <button class="icon-btn-sm"><i class="bi bi-arrows-angle-expand"></i></button>
+              <button class="icon-btn-sm"><i class="bi bi-x-lg"></i></button>
+            </div>
+          </div>
+          <p class="coach-prompt">Which coach would you like to talk to?</p>
+
+          <div class="coach-list">
+            <button class="coach-card" data-coach="study">
+              <div class="coach-icon bg-purple-soft"><i class="bi bi-mortarboard-fill text-purple"></i></div>
+              <div class="coach-info">
+                <div class="coach-name">Study Coach</div>
+                <div class="coach-desc">Get help with topics, doubts, notes</div>
+              </div>
+              <i class="bi bi-chevron-right coach-arrow"></i>
+            </button>
+
+            <button class="coach-card" data-coach="fitness">
+              <div class="coach-icon bg-green-soft"><i class="bi bi-lightning-charge-fill text-green"></i></div>
+              <div class="coach-info">
+                <div class="coach-name">Fitness Coach</div>
+                <div class="coach-desc">Workout plans, form tips, progress</div>
+              </div>
+              <i class="bi bi-chevron-right coach-arrow"></i>
+            </button>
+
+            <button class="coach-card" data-coach="nutrition">
+              <div class="coach-icon bg-orange-soft"><i class="bi bi-egg-fried text-orange"></i></div>
+              <div class="coach-info">
+                <div class="coach-name">Nutrition Coach</div>
+                <div class="coach-desc">Meal plans, recipes, nutrition info</div>
+              </div>
+              <i class="bi bi-chevron-right coach-arrow"></i>
+            </button>
+
+            <button class="coach-card" data-coach="productivity">
+              <div class="coach-icon bg-blue-soft"><i class="bi bi-rose text-blue"></i></div>
+              <div class="coach-info">
+                <div class="coach-name">Productivity Coach</div>
+                <div class="coach-desc">Stay focused &amp; build better habits</div>
+              </div>
+              <i class="bi bi-chevron-right coach-arrow"></i>
+            </button>
+          </div>
+
+          <button class="btn-start-chat" id="startChatBtn">
+            <i class="bi bi-send"></i> Start New Chat
+          </button>
+        </div>
+
+      </section>
+
+      <!-- Bottom Grid: Recent Workout + Journal + Recipe + Motivation -->
+      <section class="bottom-grid fade-up">
+
+        <!-- Recent Workout -->
+        <div class="panel workout-panel">
+          <div class="panel-header">
+            <h2 class="panel-title"><i class="bi bi-clock-history"></i> Recent Workout</h2>
+            <a href="/fitness" class="btn-link text-decoration-none">View All</a>
+          </div>
+          <ul class="workout-list">
+            <li class="workout-item">
+              <div class="workout-thumb" style="background-image:url('https://images.unsplash.com/photo-1571019613454-1cb2f99b2d8b?w=100&h=100&fit=crop')"></div>
+              <div class="workout-info">
+                <div class="workout-name">Bench Press</div>
+                <div class="workout-meta">40 kg × 8 reps × 3 sets</div>
+              </div>
+              <div class="workout-delta">
+                <span class="delta-value text-green">+2.5 kg</span>
+                <span class="delta-label">from last week</span>
+              </div>
+            </li>
+            <li class="workout-item">
+              <div class="workout-thumb" style="background-image:url('https://images.unsplash.com/photo-1583454110551-21f2fa2afe61?w=100&h=100&fit=crop')"></div>
+              <div class="workout-info">
+                <div class="workout-name">Dumbbell Curl</div>
+                <div class="workout-meta">12.5 kg × 12 reps × 3 sets</div>
+              </div>
+              <div class="workout-delta">
+                <span class="delta-value text-green">+1 rep</span>
+                <span class="delta-label">from last week</span>
+              </div>
+            </li>
+            <li class="workout-item">
+              <div class="workout-thumb" style="background-image:url('https://images.unsplash.com/photo-1598971639058-fab3c3109a00?w=100&h=100&fit=crop')"></div>
+              <div class="workout-info">
+                <div class="workout-name">Push Ups</div>
+                <div class="workout-meta">3 sets to failure</div>
+              </div>
+              <div class="workout-delta">
+                <span class="delta-value text-green">+5 reps</span>
+                <span class="delta-label">from last week</span>
+              </div>
+            </li>
+          </ul>
+          <button class="btn-outline-full" id="logWorkoutBtn">
+            <i class="bi bi-plus-lg"></i> Log Workout
+          </button>
+        </div>
+
+        <!-- Journal Entry -->
+        <div class="panel journal-panel">
+          <div class="panel-header">
+            <h2 class="panel-title"><i class="bi bi-journal-text"></i> Journal Entry</h2>
+            <a href="/journal" class="btn-link text-decoration-none">View All</a>
+          </div>
+          <div class="journal-meta-row">
+            <span class="journal-date">16 May 2026, 10:30 PM</span>
+            <span class="mood-badge">😊 Happy</span>
+          </div>
+          <p class="journal-preview" id="journalPreview">
+            Today was a productive day. Completed DBMS revision and had a great chest workout. Felt energetic and motivated. Need to improve consistency in waking up early.
+          </p>
+          <div class="journal-actions">
+            <button class="btn-outline-half" id="writeJournalBtn"><i class="bi bi-pencil"></i> Write Journal</button>
+            <button class="btn-outline-half" id="aiSummaryBtn"><i class="bi bi-stars"></i> AI Summary</button>
+          </div>
+        </div>
+
+        <!-- Top Recipe -->
+        <div class="panel recipe-panel">
+          <div class="panel-header">
+            <h2 class="panel-title"><i class="bi bi-basket"></i> Top Recipe For You</h2>
+            <a href="/nutrition" class="btn-link text-decoration-none">View All</a>
+          </div>
+          <div class="recipe-image-wrap">
+            <img src="https://images.unsplash.com/photo-1598515214211-89d3c73ae83b?w=400&h=260&fit=crop" alt="High Protein Chicken Bowl" class="recipe-image" />
+          </div>
+          <div class="recipe-name">High Protein Chicken Bowl</div>
+          <div class="recipe-stats">
+            <span><i class="bi bi-fire"></i> 520 kcal</span>
+            <span><i class="bi bi-egg-fried"></i> 42g Protein</span>
+            <span><i class="bi bi-clock"></i> 20 mins</span>
+          </div>
+          <button class="btn-solid-full" id="viewRecipeBtn">View Recipe</button>
+        </div>
+
+        <!-- Motivation Card -->
+        <div class="panel motivation-panel">
+          <i class="bi bi-quote quote-icon"></i>
+          <h3 class="motivation-title">Motivation For You</h3>
+          <p class="motivation-quote">Discipline today leads to a better tomorrow.</p>
+        </div>
+
+      </section>
+
+      <!-- Bottom Banner -->
+      <footer class="bottom-banner fade-up">
+        <span class="banner-text"><i class="bi bi-star-fill"></i> Keep going! Small steps every day lead to big changes. <span class="rocket">🚀</span></span>
+        <button class="btn-set-goals" id="setGoalsBtn"><i class="bi bi-bullseye"></i> Set New Goals</button>
+      </footer>
+
+    </main>
+  </div>
+
+  <!-- Toast container -->
+  <div class="toast-container position-fixed bottom-0 end-0 p-3" id="toastContainer"></div>
+
+  <!-- Bootstrap JS -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.3/js/bootstrap.bundle.min.js"></script>
+  <!-- Chart.js -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.4/chart.umd.min.js"></script>
+  <!-- Custom JS & Modules -->
+  <script src="/static/js/study.js"></script>
+  <script type="module" src="/static/js/core/stateManager.js"></script>
+  <script type="module" src="/static/js/core/dashboardRenderer.js?v=2"></script>
+  <script type="module" src="/static/js/utils/guard.js"></script>
+  <script type="module" src="/static/js/components/navbar.js"></script>
+</body>
+</html>

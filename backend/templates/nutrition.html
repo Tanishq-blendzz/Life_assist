@@ -1,3 +1,365 @@
-version https://git-lfs.github.com/spec/v1
-oid sha256:73fa92e07a023728f52a52ee795ab127e9cf1de6ed8e88b75613dd383fea4cb1
-size 18718
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Nutrition Hub · LifeAssist AI</title>
+
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/static/css/nutrition.css">
+<script>if(!localStorage.getItem("access_token")){window.location.replace("/login");}</script>
+</head>
+<body class="nh-body">
+
+  <!-- Mobile Topbar (hamburger) -->
+  <div class="mobile-topbar d-lg-none">
+    <button class="hamburger-btn" id="hamburgerBtn" aria-label="Open menu">
+      <i class="bi bi-list"></i>
+    </button>
+    <div class="mobile-logo">
+      <span class="logo-mark"><i class="bi bi-feather"></i></span>
+      <span class="mobile-logo-text">LifeAssist AI</span>
+    </div>
+    <div style="width:40px;"></div>
+  </div>
+
+  <!-- Sidebar overlay for mobile -->
+  <div class="sidebar-overlay" id="sidebarOverlay"></div>
+
+<div class="app-shell">
+
+  <!-- ================= SIDEBAR ================= -->
+  <aside class="sidebar" id="sidebar">
+    <div class="brand">
+      <div class="brand-icon"><i class="bi bi-feather" style="color: var(--nh-purple);"></i></div>
+      <div class="brand-text">
+        <div class="brand-name">LifeAssist AI</div>
+        <div class="brand-tag">Your Journey. Your Life.</div>
+      </div>
+      <button class="sidebar-close d-lg-none" id="sidebarClose" aria-label="Close menu">
+        <i class="bi bi-x-lg"></i>
+      </button>
+    </div>
+
+    <nav class="side-nav">
+      <a href="/" class="side-link" data-page="Dashboard"><i class="bi bi-grid-1x2-fill"></i><span>Dashboard</span></a>
+      <a href="/study-hub" class="side-link" data-page="Study Hub"><i class="bi bi-book"></i><span>Study Hub</span></a>
+      <a href="/fitness" class="side-link" data-page="Fitness Hub"><i class="bi bi-lightning-charge"></i><span>Fitness Hub</span></a>
+      <a href="/nutrition" class="side-link active" data-page="Nutrition"><i class="bi bi-egg-fried"></i><span>Nutrition</span></a>
+      <a href="/planner" class="side-link" data-page="Planner"><i class="bi bi-calendar3"></i><span>Planner</span></a>
+      <a href="/journal" class="side-link" data-page="Journal"><i class="bi bi-journal-text"></i><span>Journal</span></a>
+      <a href="/ai-coach" class="side-link" data-page="AI Coach"><i class="bi bi-robot"></i><span>AI Coach</span></a>
+    </nav>
+
+    <div class="sidebar-footer">
+      <button class="logout-btn" id="logoutBtn">
+        <i class="bi bi-box-arrow-right"></i>
+        <span>Logout</span>
+      </button>
+    </div>
+  </aside>
+
+  <!-- ================= MAIN ================= -->
+  <main class="main-content">
+
+    <div class="nh-topbar">
+      <div>
+        <h1 class="nh-title">Nutrition Hub <span>🥗</span></h1>
+        <p class="nh-subtitle">Eat healthy, track smart, stay strong.</p>
+      </div>
+      <div class="nh-topbar-actions">
+        <div class="nh-pill"><i class="bi bi-calendar3"></i> <span id="nhToday">—</span></div>
+
+        <div class="nh-search-wrap">
+          <div class="nh-pill nh-search-pill">
+            <i class="bi bi-search"></i>
+            <input type="text" id="nhFoodSearch" placeholder="Search foods, meals..." autocomplete="off">
+            <i class="bi bi-mic" id="nhVoiceSearchBtn" title="Voice search" style="cursor:pointer;"></i>
+          </div>
+          <div class="nh-search-dropdown" id="nhSearchDropdown"></div>
+        </div>
+
+        <div class="nh-icon-btn" id="nhNotifBtn"><i class="bi bi-bell"></i><span class="badge">3</span></div>
+        <div class="nh-icon-btn" id="nhThemeBtn"><i class="bi bi-moon"></i></div>
+      </div>
+    </div>
+
+    <!-- ============ STAT CARDS ============ -->
+    <div class="nh-stats-row" id="nhStatsRow"></div>
+
+    <div class="row g-4">
+      <div class="col-lg-8">
+
+        <!-- ============ LOG MEAL ============ -->
+        <div class="nh-card">
+          <div class="nh-card-head">
+            <h3 class="nh-card-title"><i class="bi bi-egg-fried text-primary"></i> Log Your Meal</h3>
+          </div>
+
+          <label class="form-label fw-semibold" style="font-size:13px;">What did you eat?</label>
+          <textarea class="nh-meal-input" id="nhMealInput" rows="2" placeholder="Example: 2 eggs, 100g paneer, 2 roti, apple"></textarea>
+
+          <div class="nh-chip-row" id="nhQuickChips">
+            <div class="nh-chip" data-food="2 eggs">2 eggs</div>
+            <div class="nh-chip" data-food="100g paneer">Paneer</div>
+            <div class="nh-chip" data-food="150g chicken">Chicken</div>
+            <div class="nh-chip" data-food="1 roti">Roti</div>
+            <div class="nh-chip" data-food="1 banana">Banana</div>
+            <div class="nh-chip" data-food="1 cup rice">Rice</div>
+          </div>
+
+          <div class="nh-meal-type-row" id="nhMealTypeRow">
+            <button class="nh-meal-type-btn active" data-type="Breakfast"><i class="bi bi-sun"></i> Breakfast</button>
+            <button class="nh-meal-type-btn" data-type="Lunch"><i class="bi bi-cup-hot"></i> Lunch</button>
+            <button class="nh-meal-type-btn" data-type="Snack"><i class="bi bi-cup-straw"></i> Snack</button>
+            <button class="nh-meal-type-btn" data-type="Dinner"><i class="bi bi-moon-stars"></i> Dinner</button>
+          </div>
+
+          <button class="nh-btn-primary" id="nhAnalyzeBtn"><i class="bi bi-stars"></i> Analyze Meal</button>
+          <div class="nh-hint"><i class="bi bi-info-circle"></i> We'll calculate calories & nutrients for you</div>
+
+          <div class="nh-analysis-box" id="nhAnalysisBox"></div>
+        </div>
+
+        <div class="row g-4">
+          <div class="col-md-6">
+            <!-- ============ NUTRITION OVERVIEW ============ -->
+            <div class="nh-card h-100">
+              <div class="nh-card-head">
+                <h3 class="nh-card-title">Nutrition Overview</h3>
+                <select class="form-select form-select-sm" id="nhOverviewRange" style="width:auto;font-size:12.5px;">
+                  <option value="today">Today</option>
+                  <option value="week" selected>This Week</option>
+                  <option value="month">This Month</option>
+                  <option value="year">This Year</option>
+                </select>
+              </div>
+              <div id="nhOverviewList"></div>
+            </div>
+          </div>
+          <div class="col-md-6">
+            <!-- ============ NUTRIENT BREAKDOWN ============ -->
+            <div class="nh-card h-100">
+              <div class="nh-card-head">
+                <h3 class="nh-card-title">Nutrient Breakdown</h3>
+                <div class="nh-chart-tabs" id="nhChartTabs">
+                  <button data-type="doughnut" class="active">Donut</button>
+                  <button data-type="pie">Pie</button>
+                  <button data-type="bar">Bar</button>
+                  <button data-type="radar">Radar</button>
+                </div>
+              </div>
+              <div style="position:relative; height:190px;">
+                <canvas id="nhNutrientChart"></canvas>
+              </div>
+              <div id="nhChartLegend" class="mt-2"></div>
+              <div class="d-flex gap-2 mt-3">
+                <button class="btn btn-sm btn-outline-secondary flex-fill" id="nhDownloadPng"><i class="bi bi-image"></i> PNG</button>
+                <button class="btn btn-sm btn-outline-secondary flex-fill" id="nhDownloadPdf"><i class="bi bi-file-earmark-pdf"></i> PDF</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ============ RECOMMENDED ============ -->
+        <div class="nh-card">
+          <div class="nh-card-head">
+            <h3 class="nh-card-title">Recommended for You</h3>
+            <a href="#" class="nh-card-link">View All</a>
+          </div>
+          <div class="row g-3" id="nhRecoRow"></div>
+        </div>
+
+      </div>
+
+      <div class="col-lg-4">
+        <!-- ============ TODAY'S MEALS ============ -->
+        <div class="nh-card">
+          <div class="nh-card-head">
+            <h3 class="nh-card-title">Today's Meals</h3>
+            <a href="#" class="nh-card-link" id="nhViewAllMeals">View All</a>
+          </div>
+          <div id="nhMealsList"></div>
+          <button class="btn btn-sm w-100 mt-2" style="border:1px dashed var(--nh-purple); color:var(--nh-purple); border-radius:12px; font-weight:600; font-size:13px;" id="nhAddMealManual">
+            <i class="bi bi-plus-lg"></i> Add Meal Manually
+          </button>
+        </div>
+
+        <!-- ============ WATER WIDGET ============ -->
+        <div class="nh-card">
+          <div class="nh-card-head">
+            <h3 class="nh-card-title"><i class="bi bi-droplet-fill" style="color:var(--nh-water)"></i> Water Tracker</h3>
+            <span style="font-size:12px; color:var(--nh-text-soft);"><i class="bi bi-fire" style="color:var(--nh-orange)"></i> <span id="nhWaterStreak">0</span> day streak</span>
+          </div>
+          <div class="nh-water-btns">
+            <button data-ml="250">+250ml</button>
+            <button data-ml="500">+500ml</button>
+            <button data-ml="1000">+1L</button>
+          </div>
+          <div class="nh-water-history" id="nhWaterHistory" style="margin-bottom:14px;"></div>
+        </div>
+
+        <!-- ============ AI COACH ============ -->
+        <div class="nh-coach-card">
+          <div class="nh-coach-head">
+            <div class="nh-coach-avatar"><i class="bi bi-robot"></i></div>
+            <div>
+              <b>AI Nutrition Coach</b>
+              <span class="status"><i class="bi bi-circle-fill"></i> Online</span>
+            </div>
+          </div>
+          <div class="nh-coach-msg" id="nhCoachMsg">Hi Tanishq 👋 How can I help you with your nutrition today?</div>
+
+          <a href="#" class="nh-coach-action" data-coach="suggest">
+            <div class="nh-coach-action-icon" style="background:var(--nh-purple-light); color:var(--nh-purple);"><i class="bi bi-magic"></i></div>
+            <div><b>Suggest a Meal</b><span>Get meal ideas based on goal</span></div>
+            <i class="bi bi-chevron-right chev"></i>
+          </a>
+          <a href="#" class="nh-coach-action" data-coach="ingredients">
+            <div class="nh-coach-action-icon" style="background:var(--nh-green-bg); color:var(--nh-green);"><i class="bi bi-basket"></i></div>
+            <div><b>Meal from Ingredients</b><span>Tell me what's in your kitchen</span></div>
+            <i class="bi bi-chevron-right chev"></i>
+          </a>
+          <a href="#" class="nh-coach-action" data-coach="calories">
+            <div class="nh-coach-action-icon" style="background:var(--nh-orange-bg); color:var(--nh-orange);"><i class="bi bi-calculator"></i></div>
+            <div><b>Calculate Calories</b><span>Calculate food nutrition</span></div>
+            <i class="bi bi-chevron-right chev"></i>
+          </a>
+          <a href="#" class="nh-coach-action" data-coach="protein">
+            <div class="nh-coach-action-icon" style="background:var(--nh-blue-bg); color:var(--nh-blue);"><i class="bi bi-lightning-charge"></i></div>
+            <div><b>High Protein Foods</b><span>Show high protein options</span></div>
+            <i class="bi bi-chevron-right chev"></i>
+          </a>
+          <a href="#" class="nh-coach-action" data-coach="weightloss">
+            <div class="nh-coach-action-icon" style="background:var(--nh-yellow-bg); color:#B8890A;"><i class="bi bi-graph-down-arrow"></i></div>
+            <div><b>Weight Loss Meal</b><span>Low calorie meal ideas</span></div>
+            <i class="bi bi-chevron-right chev"></i>
+          </a>
+
+          <div class="d-flex justify-content-between align-items-center mt-3 mb-1">
+            <b style="font-size:13px;">Recent Chats</b>
+            <a href="#" class="nh-card-link" style="font-size:12px;">View All</a>
+          </div>
+          <div id="nhRecentChats"></div>
+
+          <div class="nh-coach-input-row">
+            <input type="text" id="nhCoachInput" placeholder="Ask anything...">
+            <button class="nh-coach-send" id="nhCoachSend"><i class="bi bi-send"></i></button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<!-- ================= MEAL DETAIL MODAL ================= -->
+<div class="modal fade" id="nhMealDetailModal" tabindex="-1">
+  <div class="modal-dialog modal-lg modal-dialog-centered">
+    <div class="modal-content" style="border-radius:20px; border:none;">
+      <div class="modal-header border-0">
+        <h5 class="modal-title fw-bold" id="nhMealDetailTitle">Meal Details</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body pt-0" id="nhMealDetailBody"></div>
+      <div class="modal-footer border-0">
+        <button class="btn btn-outline-danger btn-sm" id="nhModalDelete"><i class="bi bi-trash"></i> Delete</button>
+        <button class="btn btn-outline-warning btn-sm" id="nhModalFavorite"><i class="bi bi-star"></i> Favorite</button>
+        <button class="btn btn-outline-secondary btn-sm" id="nhModalDuplicate"><i class="bi bi-files"></i> Duplicate</button>
+        <button class="btn btn-primary btn-sm" id="nhModalEdit"><i class="bi bi-pencil"></i> Edit</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ================= EDIT GOAL MODAL ================= -->
+<div class="modal fade" id="nhGoalModal" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content" style="border-radius:20px; border:none;">
+      <div class="modal-header border-0">
+        <h5 class="modal-title fw-bold">Edit Daily Goals</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <div class="nh-goal-row"><label>Calories</label><input type="number" class="form-control" id="nhGoalCalories"><span>kcal</span></div>
+        <div class="nh-goal-row"><label>Protein</label><input type="number" class="form-control" id="nhGoalProtein"><span>g</span></div>
+        <div class="nh-goal-row"><label>Carbs</label><input type="number" class="form-control" id="nhGoalCarbs"><span>g</span></div>
+        <div class="nh-goal-row"><label>Fats</label><input type="number" class="form-control" id="nhGoalFats"><span>g</span></div>
+        <div class="nh-goal-row"><label>Water</label><input type="number" class="form-control" id="nhGoalWater"><span>L</span></div>
+      </div>
+      <div class="modal-footer border-0">
+        <button class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+        <button class="btn btn-primary" id="nhSaveGoals">Save Goals</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ================= STAT DETAIL MODAL ================= -->
+<div class="modal fade" id="nhStatDetailModal" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered modal-lg">
+    <div class="modal-content" style="border-radius:20px; border:none;">
+      <div class="modal-header border-0">
+        <h5 class="modal-title fw-bold" id="nhStatDetailTitle">Detail</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body pt-0" id="nhStatDetailBody"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ================= MANUAL ADD MEAL MODAL ================= -->
+<div class="modal fade" id="nhManualMealModal" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content" style="border-radius:20px; border:none;">
+      <div class="modal-header border-0">
+        <h5 class="modal-title fw-bold">Add Meal Manually</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <label class="form-label fw-semibold" style="font-size:13px;">Meal name / items</label>
+        <input type="text" class="form-control mb-2" id="nhManualName" placeholder="e.g. 2 boiled eggs, toast">
+        <div class="row g-2 mb-2">
+          <div class="col-3"><label class="form-label" style="font-size:11px;">Calories</label><input type="number" class="form-control form-control-sm" id="nhManualCal"></div>
+          <div class="col-3"><label class="form-label" style="font-size:11px;">Protein</label><input type="number" class="form-control form-control-sm" id="nhManualProtein"></div>
+          <div class="col-3"><label class="form-label" style="font-size:11px;">Carbs</label><input type="number" class="form-control form-control-sm" id="nhManualCarbs"></div>
+          <div class="col-3"><label class="form-label" style="font-size:11px;">Fat</label><input type="number" class="form-control form-control-sm" id="nhManualFat"></div>
+        </div>
+        <label class="form-label" style="font-size:13px;">Meal type</label>
+        <select class="form-select mb-2" id="nhManualType">
+          <option>Breakfast</option><option>Lunch</option><option>Snack</option><option>Dinner</option>
+        </select>
+      </div>
+      <div class="modal-footer border-0">
+        <button class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+        <button class="btn btn-primary" id="nhSaveManualMeal">Add Meal</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ================= ALL MEALS (HISTORY) MODAL ================= -->
+<div class="modal fade" id="nhAllMealsModal" tabindex="-1">
+  <div class="modal-dialog modal-lg modal-dialog-centered">
+    <div class="modal-content" style="border-radius:20px; border:none;">
+      <div class="modal-header border-0">
+        <h5 class="modal-title fw-bold">All Logged Meals</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body pt-0" id="nhAllMealsBody" style="max-height:65vh; overflow-y:auto;"></div>
+    </div>
+  </div>
+</div>
+
+<div class="nh-toast-container" id="nhToastContainer"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="/static/js/nutrition.js?v=2"></script>
+<script type="module" src="/static/js/core/stateManager.js"></script>
+<script type="module" src="/static/js/utils/guard.js"></script>
+<script type="module" src="/static/js/components/navbar.js"></script>
+</body>
+</html>
