@@ -1626,8 +1626,13 @@ async function getLiveCoachReply(text) {
   } catch (err) {
     console.error(err);
     hideTyping();
-    let reply = replyAskAnything(text);
-    addMessage('ai', reply + "\n\n*(Note: Showing local offline response)*");
+    const msg = err && (err.message || err.detail) || "";
+    if (msg.includes("429") || msg.includes("rate limit") || msg.includes("quota")) {
+      addMessage('ai', "AI rate limit reached. The service is temporarily busy — please try again in a few moments.");
+    } else {
+      let reply = replyAskAnything(text);
+      addMessage('ai', reply + "\n\n*(Note: Showing local offline response)*");
+    }
     renderHistoryList();
   }
 }

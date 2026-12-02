@@ -8,7 +8,7 @@
  * services/ai.js — keeps working without modification.
  */
 
-const API_BASE_URL = "http://localhost:8000";
+const API_BASE_URL = (typeof window !== "undefined" && window.location && window.location.origin && window.location.origin !== "null") ? window.location.origin : "http://localhost:8000";
 
 class ApiService {
   constructor() {

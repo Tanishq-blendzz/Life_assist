@@ -941,7 +941,12 @@
       } catch (err) {
         console.error(err);
         hideTyping();
-        addMessage('bot', "Could not connect to Journal AI Coach. Make sure the backend server is running.");
+        const msg = err && (err.message || err.detail) || "";
+        if (msg.includes("429") || msg.includes("rate limit") || msg.includes("quota")) {
+          addMessage('bot', "AI rate limit reached. The service is temporarily busy — please try again in a few moments.");
+        } else {
+          addMessage('bot', "Could not connect to Journal AI Coach. Please try again shortly.");
+        }
       }
     }
 

@@ -6,7 +6,7 @@
 "use strict";
 
 /* Shared backend base URL — override via window.API_BASE_URL if api.js is loaded first */
-const API_BASE = (typeof window !== 'undefined' && window.API_BASE_URL) || "http://127.0.0.1:8000";
+const API_BASE = (typeof window !== 'undefined' && window.API_BASE_URL) || (typeof window !== 'undefined' && window.location && window.location.origin && window.location.origin !== 'null' ? window.location.origin : "http://127.0.0.1:8000");
 
 
 /* ---------------------------------------------------------
@@ -1324,7 +1324,12 @@ document.addEventListener("DOMContentLoaded", function(){
       coachReply(res.reply || res.response || "No response received.");
     } catch(err) {
       console.error(err);
-      coachReply("Could not connect to Nutrition AI. Make sure the backend server is running.");
+      const msg = err && (err.message || err.detail) || "";
+      if (msg.includes("429") || msg.includes("rate limit") || msg.includes("quota")) {
+        coachReply("AI rate limit reached. The service is temporarily busy — please try again in a few moments.");
+      } else {
+        coachReply("Could not connect to Nutrition AI. Please try again shortly.");
+      }
     }
   }
 

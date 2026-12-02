@@ -437,7 +437,11 @@ const AICoach = {
       }
     } catch (err) {
       console.warn("[AICoach] Backend chat failed, fallback response:", err);
+      const friendly = this.getFriendlyErrorMessage(err);
       fullReply = this.generateBotResponse(text);
+      if (friendly && typeof window.showToast === 'function') {
+        window.showToast("Notice", friendly);
+      }
     }
 
     // Remove thinking bubble
@@ -558,6 +562,26 @@ const AICoach = {
     } else {
       return date.toLocaleDateString([], { day: 'numeric', month: 'short' });
     }
+  },
+
+  getFriendlyErrorMessage(error) {
+    const message = (error && (error.message || error.detail)) || "";
+    if (message.includes("429") || message.includes("rate limit") || message.includes("quota")) {
+      return "AI quota or rate limit reached. The service is temporarily busy; please retry shortly.";
+    }
+    if (message.includes("404") || message.includes("not found")) {
+      return "The requested AI model is unavailable. Please check your model configuration.";
+    }
+    if (message.includes("401") || message.includes("Unauthorized") || message.includes("authentication")) {
+      return "AI authentication failed or session expired. Please verify your credentials.";
+    }
+    if (message.includes("403") || message.includes("permission")) {
+      return "Access denied for this AI model or operation.";
+    }
+    if (message.includes("Failed to fetch") || message.includes("NetworkError") || error instanceof TypeError) {
+      return "We couldn't reach the AI service. Showing response locally.";
+    }
+    return "Something went wrong while contacting the AI Coach. Please try again.";
   },
 
   scrollToBottom() {

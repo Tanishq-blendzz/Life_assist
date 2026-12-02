@@ -8,13 +8,5 @@ services:
     ports:
       - "8000:8000"
     restart: unless-stopped
-
-  frontend:
-    build:
-      context: ./frontend
-    container_name: lifeassist_frontend
-    ports:
-      - "5500:80"
-    depends_on:
-      - backend
-    restart: unless-stopped
+    env_file:
+      - ./backend/.env

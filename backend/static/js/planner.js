@@ -1269,8 +1269,15 @@ async function getLivePlannerCoachReply(text, actionKey) {
   } catch (err) {
     console.error(err);
     removeTypingIndicator();
-    const responseText = AI_RESPONSES[actionKey || 'default'] || AI_RESPONSES.default;
-    appendChatMessage('bot', responseText + "\n\n*(Note: Showing local offline response)*");
+    const msg = err && (err.message || err.detail) || "";
+    let responseText = "";
+    if (msg.includes("429") || msg.includes("rate limit") || msg.includes("quota")) {
+      responseText = "AI rate limit reached. The service is temporarily busy — please try again in a few moments.";
+    } else {
+      responseText = AI_RESPONSES[actionKey || 'default'] || AI_RESPONSES.default || "I can help you build study, workout, or meal plans. Tell me what you'd like to schedule!";
+      responseText += "\n\n*(Note: Showing local offline response)*";
+    }
+    appendChatMessage('bot', responseText);
     persistChatTurn(text, responseText);
 
     const map = { study:'Study', workout:'Fitness', meal:'Meal' };

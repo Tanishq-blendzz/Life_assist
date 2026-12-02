@@ -936,7 +936,10 @@ input,select{font-family:inherit;}
 .wp-head-link{ font-size:12px;font-weight:600;color:var(--muted);display:flex;align-items:center;gap:5px; }
 .wp-head-link:hover{ color:var(--purple); }
 .wp-scroll{
-  display:flex;gap:16px;overflow-x:auto;padding-bottom:8px;scroll-snap-type:x proximity;
+  max-height: 400px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding-right: 8px; /* avoid scrollbar overlay */
 }
 .wp-scroll::-webkit-scrollbar{ height:6px; }
 .wp-scroll::-webkit-scrollbar-thumb{ background:var(--line);border-radius:6px; }

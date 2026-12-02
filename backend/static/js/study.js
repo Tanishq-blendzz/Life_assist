@@ -2817,14 +2817,23 @@ document.addEventListener('DOMContentLoaded', () => {
       },
 
       getFriendlyErrorMessage(error) {
-        const message = (error && error.message) || "";
+        const message = (error && (error.message || error.detail)) || "";
+        if (message.includes("429") || message.includes("rate limit") || message.includes("quota")) {
+          return "AI quota or rate limit reached. The service is temporarily busy; please retry shortly.";
+        }
+        if (message.includes("404") || message.includes("not found")) {
+          return "The requested AI model is unavailable. Please check your model configuration.";
+        }
+        if (message.includes("401") || message.includes("Unauthorized") || message.includes("authentication")) {
+          return "AI authentication failed or session expired. Please verify your credentials.";
+        }
+        if (message.includes("403") || message.includes("permission")) {
+          return "Access denied for this AI model or operation.";
+        }
         if (message.includes("Failed to fetch") || message.includes("NetworkError") || error instanceof TypeError) {
           return "We couldn't reach the AI service. Showing study suggestions locally.";
         }
-        if (message.includes("Unauthorized")) {
-          return "Your session expired. Please log in again.";
-        }
-        return "Something went wrong while contacting the AI Study Assistant. Please try again.";
+        return "Something went wrong while contacting the AI Assistant. Please try again.";
       },
 
       formatChatDate(timestamp) {

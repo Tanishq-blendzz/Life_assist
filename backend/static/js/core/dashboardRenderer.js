@@ -134,7 +134,8 @@ class DashboardRendererClass {
     try {
       const token = localStorage.getItem("access_token");
       if (!token) return;
-      const res = await fetch("http://127.0.0.1:8000/dashboard/summary", {
+      const apiBase = (typeof window !== "undefined" && window.location && window.location.origin && window.location.origin !== "null") ? window.location.origin : "http://127.0.0.1:8000";
+      const res = await fetch(`${apiBase}/dashboard/summary`, {
         headers: { Authorization: `Bearer ${token}` }
       });
       if (res.ok) {
