@@ -222,13 +222,9 @@ class DashboardRendererClass {
     }
 
     // Seed dashboard with whatever the nutrition page already saved in its LS keys
-    // (handles the case where the user visits Nutrition first then opens Dashboard)
     this.syncFromNutritionLocalStorage();
 
-    // Fetch fresh dashboard data from backend SQLite if token exists
-    await this.fetchBackendSummary();
-
-    // Render initial state
+    // Render immediately from local state so cards/charts appear without waiting on network
     this.render(StateManager.getState());
 
     // Subscribe to state changes
@@ -236,6 +232,15 @@ class DashboardRendererClass {
       StateManager.subscribe((state) => this.render(state));
       this.isBound = true;
     }
+
+    // Bind all interactive controls immediately
+    this.bindTaskToggleListeners();
+    this.initCoachWidget();
+    this.bindBottomCardListeners();
+    this.bindDashboardControls();
+
+    // Fetch fresh dashboard data from backend SQLite in the background
+    this.fetchBackendSummary();
 
     // Cross-tab sync: Nutrition page writes nh_meals / nh_water → pick up instantly
     window.addEventListener("storage", (e) => {
