@@ -83,64 +83,22 @@ function seedIfEmpty(){
     const plans = [
       {
         id: uid('plan'),
-        name: 'DBMS Preparation Plan',
+        name: 'Daily Essentials',
         category: 'Study',
-        duration: '7 Days',
-        studyHours: '4 Hours',
-        goal: 'Exam Prep',
-        totalTasks: 5,
-        completedTasks: 2,
-        status: 'active',
-        favorite: false,
-        archived: false,
-        createdAt: now - 6*86400000,
-        modifiedAt: now - 3600000,
-        items: [
-          { id: uid('item'), name: 'DBMS - Chapter 3: SQL', detail: '2 Hours', time: 'Today', completed: true },
-          { id: uid('item'), name: 'DSA Practice - Arrays', detail: '1.5 Hours', time: 'Today', completed: true },
-          { id: uid('item'), name: 'Java Revision - OOPs', detail: '1 Hour', time: 'Tomorrow', completed: false },
-          { id: uid('item'), name: 'DBMS - Chapter 4: Normalization', detail: '1.5 Hours', time: 'Tomorrow', completed: false },
-          { id: uid('item'), name: 'Mock Test - DBMS', detail: '1.5 Hours', time: 'Day 3', completed: false }
-        ]
-      },
-      {
-        id: uid('plan'),
-        name: 'Upper Body Focus',
-        category: 'Fitness',
-        duration: '4 Weeks',
-        goal: 'Build Muscle',
+        duration: 'Daily',
+        goal: 'Stay Consistent',
         totalTasks: 4,
-        completedTasks: 1,
+        completedTasks: 0,
         status: 'active',
         favorite: false,
         archived: false,
-        createdAt: now - 4*86400000,
-        modifiedAt: now - 7200000,
+        createdAt: now,
+        modifiedAt: now,
         items: [
-          { id: uid('item'), name: 'Push Day (Chest, Shoulders, Triceps)', detail: '6 Exercises', time: 'Today', completed: true },
-          { id: uid('item'), name: 'Pull Day (Back, Biceps)', detail: '6 Exercises', time: 'Tomorrow', completed: false },
-          { id: uid('item'), name: 'Leg Day (Quads, Hamstrings, Calves)', detail: '5 Exercises', time: 'Day 3', completed: false },
-          { id: uid('item'), name: 'Rest & Core', detail: '3 Exercises', time: 'Day 4', completed: false }
-        ]
-      },
-      {
-        id: uid('plan'),
-        name: 'High Protein Plan',
-        category: 'Meal',
-        calories: '2200 kcal',
-        goal: 'Muscle Gain',
-        totalTasks: 4,
-        completedTasks: 1,
-        status: 'active',
-        favorite: false,
-        archived: false,
-        createdAt: now - 2*86400000,
-        modifiedAt: now - 1800000,
-        items: [
-          { id: uid('item'), name: 'Breakfast', detail: 'Oats, Eggs, Banana, Milk', time: '8:00 AM', completed: true },
-          { id: uid('item'), name: 'Lunch', detail: 'Chicken, Rice, Salad', time: '1:00 PM', completed: false },
-          { id: uid('item'), name: 'Evening Snack', detail: 'Greek Yogurt, Almonds', time: '5:00 PM', completed: false },
-          { id: uid('item'), name: 'Dinner', detail: 'Paneer, Roti, Veggies', time: '8:00 PM', completed: false }
+          { id: uid('item'), name: 'Complete daily protein goal', detail: 'Nutrition Target', time: 'Today', completed: false },
+          { id: uid('item'), name: 'Hit daily water intake', detail: 'Hydration Goal', time: 'Today', completed: false },
+          { id: uid('item'), name: "Log today's workout", detail: 'Fitness Hub', time: 'Today', completed: false },
+          { id: uid('item'), name: 'Write daily journal reflection', detail: 'Journal', time: 'Evening', completed: false }
         ]
       }
     ];
@@ -207,32 +165,9 @@ function renderWorkspaceView(plan) {
   const modalContent = workspace.querySelector('.ws-modal-content');
   const type = plan.category;
   
-  // Ensure default items exist
+  // Ensure default items array exists
   if (!plan.items) {
     plan.items = [];
-    if (type === 'Study') {
-      plan.items = [
-        { id: uid('item'), name: 'DBMS - Chapter 3: SQL', detail: '2 Hours', time: 'Today', completed: true },
-        { id: uid('item'), name: 'DSA Practice - Arrays', detail: '1.5 Hours', time: 'Today', completed: true },
-        { id: uid('item'), name: 'Java Revision - OOPs', detail: '1 Hour', time: 'Tomorrow', completed: false },
-        { id: uid('item'), name: 'DBMS - Chapter 4: Normalization', detail: '1.5 Hours', time: 'Tomorrow', completed: false },
-        { id: uid('item'), name: 'Mock Test - DBMS', detail: '1.5 Hours', time: 'Day 3', completed: false }
-      ];
-    } else if (type === 'Fitness') {
-      plan.items = [
-        { id: uid('item'), name: 'Push Day (Chest, Shoulders, Triceps)', detail: '6 Exercises', time: 'Today', completed: true },
-        { id: uid('item'), name: 'Pull Day (Back, Biceps)', detail: '6 Exercises', time: 'Tomorrow', completed: false },
-        { id: uid('item'), name: 'Leg Day (Quads, Hamstrings, Calves)', detail: '5 Exercises', time: 'Day 3', completed: false },
-        { id: uid('item'), name: 'Rest & Core', detail: '3 Exercises', time: 'Day 4', completed: false }
-      ];
-    } else if (type === 'Meal') {
-      plan.items = [
-        { id: uid('item'), name: 'Breakfast', detail: 'Oats, Eggs, Banana, Milk', time: '8:00 AM', completed: true },
-        { id: uid('item'), name: 'Lunch', detail: 'Chicken, Rice, Salad', time: '1:00 PM', completed: false },
-        { id: uid('item'), name: 'Evening Snack', detail: 'Greek Yogurt, Almonds', time: '5:00 PM', completed: false },
-        { id: uid('item'), name: 'Dinner', detail: 'Paneer, Roti, Veggies', time: '8:00 PM', completed: false }
-      ];
-    }
     savePlanState(plan);
   }
 

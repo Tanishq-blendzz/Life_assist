@@ -30672,6 +30672,21 @@ const RAW_EXERCISES = [
   }
 ];
 
+const normalizeAssetPath = (url) => {
+  if (typeof url === "string" && url.startsWith("assets/")) {
+    return "/static/" + url;
+  }
+  return url;
+};
+
+RAW_EXERCISES.forEach((ex) => {
+  ex.thumbnail = normalizeAssetPath(ex.thumbnail);
+  ex.preview = normalizeAssetPath(ex.preview);
+  if (typeof ex.emoji === "string" && ex.emoji.includes("assets/")) {
+    ex.emoji = ex.emoji.replace(/src="assets\//g, 'src="/static/assets/');
+  }
+});
+
 window.EXERCISES = RAW_EXERCISES;
 window.EXERCISE_DB = RAW_EXERCISES;
 })();

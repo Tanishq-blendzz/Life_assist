@@ -1429,13 +1429,31 @@ input,select{font-family:inherit;}
   color: rgba(255, 255, 255, 0.9) !important;
 }
 
+#exerciseLoggerModal .logging-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0 8px;
+}
+
 #exerciseLoggerModal .logging-table th {
-  color: rgba(255, 255, 255, 0.6) !important;
+  color: rgba(255, 255, 255, 0.72) !important;
   font-weight: 700 !important;
+  font-size: 11px !important;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+  padding: 0 8px 8px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.14);
 }
 
 #exerciseLoggerModal .logging-table td {
   color: #ffffff !important;
+  padding: 4px 6px;
+  vertical-align: middle;
+}
+
+#exerciseLoggerModal .logger-set-num {
+  text-align: center;
+  width: 44px;
 }
 
 #exerciseLoggerModal td strong {
@@ -1452,14 +1470,93 @@ input,select{font-family:inherit;}
   color: rgba(255, 255, 255, 0.9) !important;
 }
 
-#exerciseLoggerModal input.form-control {
+#exerciseLoggerModal input.form-control,
+#exerciseLoggerModal .logger-input {
+  width: 100%;
   color: #ffffff !important;
-  background: rgba(255, 255, 255, 0.08) !important;
-  border-color: rgba(255, 255, 255, 0.15) !important;
+  background: rgba(255, 255, 255, 0.13) !important;
+  border: 1.5px solid rgba(255, 255, 255, 0.34) !important;
+  border-radius: 8px !important;
+  padding: 7px 10px !important;
+  font-size: 13px !important;
+  outline: none;
+  transition: border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
 }
 
-#exerciseLoggerModal input.form-control::placeholder {
-  color: rgba(255, 255, 255, 0.3) !important;
+#exerciseLoggerModal .logger-reps,
+#exerciseLoggerModal .logger-weight {
+  max-width: 92px;
+  margin: 0 auto;
+  display: block;
+  text-align: center;
+}
+
+#exerciseLoggerModal input.form-control:focus,
+#exerciseLoggerModal .logger-input:focus {
+  background: rgba(255, 255, 255, 0.19) !important;
+  border-color: #a78bfa !important;
+  box-shadow: 0 0 0 3px rgba(167, 139, 250, 0.25) !important;
+}
+
+#exerciseLoggerModal input.form-control::placeholder,
+#exerciseLoggerModal .logger-input::placeholder {
+  color: rgba(255, 255, 255, 0.54) !important;
+}
+
+#exerciseLoggerModal .remove-set-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid rgba(248, 113, 113, 0.45);
+  background: rgba(239, 68, 68, 0.15);
+  color: #fca5a5;
+  border-radius: 8px;
+  padding: 6px 10px;
+  font-size: 13px;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+#exerciseLoggerModal .remove-set-btn:hover {
+  background: rgba(239, 68, 68, 0.3);
+  color: #ffffff;
+}
+
+#loggerAddSetBtn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  margin-top: 10px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  border: 1.5px dashed rgba(255, 255, 255, 0.42);
+  background: rgba(255, 255, 255, 0.09);
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 600;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+#loggerAddSetBtn:hover {
+  background: rgba(167, 139, 250, 0.2);
+  border-color: #c4b5fd;
+}
+
+#exerciseLoggerModal .modal-actions {
+  margin-top: 18px;
+  justify-content: flex-start;
+  gap: 10px;
+}
+
+#exerciseLoggerModal .secondary-btn {
+  background: rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  color: #ffffff;
+}
+
+#exerciseLoggerModal .secondary-btn:hover {
+  background: rgba(255, 255, 255, 0.2);
 }
 
 #exerciseLoggerModal button.modal-close {
@@ -1470,6 +1567,311 @@ input,select{font-family:inherit;}
 #exerciseLoggerModal button.modal-close:hover {
   background: rgba(255, 255, 255, 0.1) !important;
   color: #ffffff !important;
+}
+
+/* Active Workout Exercise Card & Set Table */
+.ww-exercise-card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 18px 20px;
+  margin-bottom: 16px;
+  box-shadow: var(--shadow);
+}
+
+.ww-card-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.ww-card-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.ww-card-identity {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.ww-card-thumb-container {
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  overflow: hidden;
+  flex-shrink: 0;
+  background: #ffffff;
+  border: 1px solid var(--line);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ww-card-thumb-container img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.ww-card-thumb-fallback {
+  display: none;
+  width: 100%;
+  height: 100%;
+  align-items: center;
+  justify-content: center;
+  background: var(--purple-light);
+  color: var(--purple);
+  font-size: 18px;
+}
+
+.ww-card-title {
+  margin: 0;
+  font-size: 15.5px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.ww-card-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.ww-card-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 10.5px;
+  font-weight: 600;
+  padding: 3px 8px;
+  border-radius: 6px;
+}
+
+.ww-tag-purple { background: var(--purple-light); color: var(--purple); }
+.ww-tag-blue { background: var(--blue-light); color: var(--blue); }
+
+.ww-btn-collapse {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--ink);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 15px;
+  flex-shrink: 0;
+}
+
+.ww-btn-collapse:hover {
+  background: var(--purple-light);
+  color: var(--purple);
+  border-color: var(--purple-light);
+}
+
+.ww-card-meta-bar {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--ink);
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+}
+
+.ww-card-meta-bar span { color: var(--muted); }
+
+.ww-collapsed-sets {
+  padding: 8px 12px;
+  background: var(--bg);
+  border-radius: 10px;
+  font-size: 12.5px;
+  color: var(--muted);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.ww-collapsed-note {
+  font-size: 11px;
+  font-style: italic;
+  color: var(--muted);
+}
+
+.card-gif-demo {
+  text-align: center;
+  margin-bottom: 12px;
+  border-radius: 12px;
+  overflow: hidden;
+  background: #ffffff;
+  border: 1px solid var(--line);
+  aspect-ratio: 1.6;
+  max-height: 160px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.card-gif-demo img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.ww-set-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.ww-set-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0 8px;
+  font-size: 13px;
+}
+
+.ww-set-table th {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+  padding: 4px 8px 8px;
+  border-bottom: 1px solid var(--line);
+  white-space: nowrap;
+}
+
+.ww-set-table td {
+  padding: 4px 6px;
+  vertical-align: middle;
+}
+
+.ww-set-table .col-set { width: 46px; text-align: center; color: var(--ink); }
+.ww-set-table .col-prev { min-width: 96px; text-align: left; color: var(--muted); font-size: 12px; white-space: nowrap; }
+.ww-set-table .col-reps { width: 84px; text-align: center; }
+.ww-set-table .col-weight { width: 100px; text-align: center; }
+.ww-set-table .col-notes { min-width: 140px; text-align: left; }
+.ww-set-table .col-act { width: 40px; text-align: center; }
+
+.ww-set-input {
+  width: 100%;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 7px 10px;
+  font-size: 13px;
+  color: var(--ink);
+  outline: none;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.ww-set-num { text-align: center; }
+.ww-set-notes { font-size: 12.5px; text-align: left; }
+.ww-set-input:focus { border-color: var(--purple); background: #ffffff; }
+.ww-set-input::placeholder { color: var(--muted); }
+
+.ww-btn-delete-set {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  border: 1px solid #fecaca;
+  background: #fef2f2;
+  color: #dc2626;
+  font-size: 13px;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.ww-btn-delete-set:hover {
+  background: #dc2626;
+  color: #ffffff;
+  border-color: #dc2626;
+}
+
+.ww-set-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 8px;
+}
+
+.ww-btn-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 8px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--ink);
+  font-size: 12.5px;
+  font-weight: 600;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.ww-btn-action:hover {
+  background: #ece8fa;
+  border-color: var(--purple);
+  color: var(--purple);
+}
+
+.ww-btn-add-set {
+  background: var(--purple-light);
+  border-color: rgba(108, 92, 231, 0.35);
+  color: var(--purple);
+}
+
+.ww-card-footer-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}
+
+.ww-card-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 7px 12px;
+  border-radius: 9px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: var(--ink);
+  font-size: 12.5px;
+  font-weight: 600;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.ww-card-btn:hover {
+  background: var(--bg);
+  border-color: var(--purple);
+  color: var(--purple);
+}
+
+.ww-card-btn-danger {
+  color: #dc2626;
+  border-color: #fecaca;
+  background: #fef2f2;
+}
+
+.ww-card-btn-danger:hover {
+  background: #dc2626;
+  border-color: #dc2626;
+  color: #ffffff;
 }
 
 /* Premium Horizontal Exercise Cards and Grid Redesign */

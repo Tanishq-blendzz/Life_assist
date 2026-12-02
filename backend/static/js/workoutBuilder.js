@@ -171,13 +171,13 @@ const WorkoutBuilder = {
     const gifPreview = document.getElementById('loggerGifPreview');
     const videoPreview = document.getElementById('loggerVideoPreview');
     if (gifPreview && videoPreview) {
-      const isVideo = exercise.preview && (exercise.preview.endsWith('.mp4') || exercise.preview.endsWith('.webm'));
-      if (isVideo) {
-        videoPreview.src = exercise.preview;
+      const media = this.getExerciseMedia(exercise);
+      if (media.isVideo) {
+        videoPreview.src = media.previewUrl;
         videoPreview.classList.remove('hidden');
         gifPreview.classList.add('hidden');
       } else {
-        gifPreview.src = exercise.preview || exercise.thumbnail || 'assets/exercises/bench-press.webp';
+        gifPreview.src = media.previewUrl;
         gifPreview.classList.remove('hidden');
         videoPreview.classList.add('hidden');
         videoPreview.src = '';
@@ -280,6 +280,15 @@ const WorkoutBuilder = {
     UI.closeModal('exerciseBrowserModal');
   },
 
+  getExerciseMedia(exercise) {
+    const baseEx = (window.EXERCISES || []).find(e => e.id === (exercise.exerciseId || exercise.id)) || exercise || {};
+    const fallback = '/static/assets/exercises/barbell-bench-press.webp';
+    const isVideo = Boolean(baseEx.preview && (baseEx.preview.endsWith('.mp4') || baseEx.preview.endsWith('.webm')));
+    const previewUrl = baseEx.preview || baseEx.thumbnail || fallback;
+    const thumbUrl = (!isVideo && baseEx.preview) ? baseEx.preview : (baseEx.thumbnail || fallback);
+    return { isVideo, previewUrl, thumbUrl, fallbackThumb: baseEx.thumbnail || fallback };
+  },
+
   addLoggerSetRow(reps = '', weight = '', notes = '') {
     const tbody = document.getElementById('loggerSetRows');
     if (!tbody) return;
@@ -288,11 +297,11 @@ const WorkoutBuilder = {
     const row = document.createElement('tr');
     row.className = 'logger-set-row';
     row.innerHTML = `
-      <td><strong>${setIndex}</strong></td>
-      <td><input type="number" min="1" class="form-control text-center logger-reps" value="${reps}" placeholder="10" style="width:75px; margin:0 auto; background:rgba(255,255,255,0.05); color:#fff; border:1px solid rgba(255,255,255,0.15); border-radius:8px;"></td>
-      <td><input type="number" min="0" step="0.5" class="form-control text-center logger-weight" value="${weight}" placeholder="20" style="width:85px; margin:0 auto; background:rgba(255,255,255,0.05); color:#fff; border:1px solid rgba(255,255,255,0.15); border-radius:8px;"></td>
-      <td><input type="text" class="form-control logger-notes" value="${notes}" placeholder="Optional notes" style="background:rgba(255,255,255,0.05); color:#fff; border:1px solid rgba(255,255,255,0.15); border-radius:8px; font-size:12px; padding:6px 10px;"></td>
-      <td><button type="button" class="btn btn-sm btn-outline-danger remove-set-btn" style="border-radius:8px; padding:4px 8px;"><i class="bi bi-trash3"></i></button></td>
+      <td class="logger-set-num"><strong>${setIndex}</strong></td>
+      <td><input type="number" min="1" class="form-control logger-input logger-reps" value="${reps}" placeholder="10"></td>
+      <td><input type="number" min="0" step="0.5" class="form-control logger-input logger-weight" value="${weight}" placeholder="20"></td>
+      <td><input type="text" class="form-control logger-input logger-notes" value="${notes}" placeholder="Optional notes"></td>
+      <td class="logger-set-action"><button type="button" class="remove-set-btn" aria-label="Remove set"><i class="bi bi-trash3"></i></button></td>
     `;
 
     tbody.appendChild(row);
@@ -404,110 +413,100 @@ const WorkoutBuilder = {
   buildExerciseCard(ex, idx) {
     const card = document.createElement('div');
     card.className = 'card ww-exercise-card' + (ex.collapsed ? ' collapsed' : '');
-    card.style.marginBottom = '16px';
-    card.style.background = 'rgba(255, 255, 255, 0.03)';
-    card.style.backdropFilter = 'blur(10px)';
-    card.style.border = '1px solid rgba(255, 255, 255, 0.08)';
-    card.style.borderRadius = '16px';
 
     const previousSets = this.getPreviousPerformances(ex.exerciseId);
     const prWeight = this.getPRWeight(ex.exerciseId);
     const lastPerformance = previousSets[0] || '—';
+    const media = this.getExerciseMedia(ex);
 
     // Build sets display table/rows
     let setsContentHTML = '';
     if (ex.collapsed) {
       // Summary display when collapsed
       setsContentHTML = `
-        <div class="collapsed-sets-summary" style="padding: 12px 16px; font-size:13px; color:var(--muted);">
-          ${ex.sets.map((s, sIdx) => `<div>Set ${sIdx + 1}: <strong>${s.weight} kg × ${s.reps} reps</strong> ${s.notes ? `<span class="ms-2" style="font-size:11px; font-style:italic; color:var(--text-secondary);">(${s.notes})</span>` : ''}</div>`).join('')}
+        <div class="ww-collapsed-sets">
+          ${ex.sets.map((s, sIdx) => `<div class="ww-collapsed-set-line">Set ${sIdx + 1}: <strong>${s.weight} kg × ${s.reps} reps</strong>${s.notes ? ` <span class="ww-collapsed-note">(${s.notes})</span>` : ''}</div>`).join('')}
         </div>
       `;
     } else {
       // Interactive editable grid/table when expanded
-      const baseEx = window.EXERCISES.find(e => e.id === ex.exerciseId) || ex;
-      const previewUrl = baseEx.preview || baseEx.thumbnail || 'assets/exercises/bench-press.webp';
-      const isBench = baseEx.name && baseEx.name.toLowerCase().includes("bench press");
-      
+      const isBench = ex.name && ex.name.toLowerCase().includes("bench press");
       const gifHTML = isBench ? `
-        <div class="card-gif-demo" style="text-align:center; margin-bottom:14px; border-radius:12px; overflow:hidden; background:#000; aspect-ratio:1.6; max-height:160px; display:flex; align-items:center; justify-content:center;">
-          <img src="${previewUrl}" style="width:100%; height:100%; object-fit:cover; border-radius:12px;">
+        <div class="card-gif-demo">
+          <img src="${media.previewUrl}" alt="${ex.name}">
         </div>
       ` : '';
 
       setsContentHTML = `
-        <div style="padding:0 16px 16px;">
+        <div class="ww-sets-section">
           ${gifHTML}
-          <table class="table table-borderless text-white mb-2" style="font-size:13px; vertical-align:middle;">
-            <thead>
-              <tr style="border-bottom:1px solid rgba(255,255,255,0.06); color:var(--muted);">
-                <th>SET</th>
-                <th>PREVIOUS</th>
-                <th>REPS</th>
-                <th>WEIGHT</th>
-                <th>NOTES</th>
-                <th></th>
-              </tr>
-            </thead>
-            <tbody>
-              ${ex.sets.map((s, sIdx) => {
-                const prev = previousSets[sIdx] || '—';
-                return `
-                  <tr class="workout-set-row" data-set-idx="${sIdx}">
-                    <td><strong>${sIdx + 1}</strong></td>
-                    <td style="color:var(--muted);">${prev}</td>
-                    <td><input type="number" min="0" class="form-control text-center input-reps text-white" value="${s.reps}" style="max-width:70px; background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.08); padding:4px;"></td>
-                    <td><input type="number" min="0" step="0.5" class="form-control text-center input-weight text-white" value="${s.weight}" style="max-width:80px; background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.08); padding:4px;"></td>
-                    <td><input type="text" class="form-control input-notes text-white" value="${s.notes || ''}" placeholder="Warmup, dropset..." style="background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.08); padding:4px; font-size:12px;"></td>
-                    <td><button type="button" class="btn btn-link text-danger btn-delete-set p-0" style="border:none;"><i class="bi bi-trash3"></i></button></td>
-                  </tr>
-                `;
-              }).join('')}
-            </tbody>
-          </table>
-          <div class="d-flex gap-2">
-            <button type="button" class="btn btn-sm btn-outline-light btn-add-card-set"><i class="bi bi-plus-lg"></i> Add Set</button>
-            <button type="button" class="btn btn-sm btn-outline-light btn-duplicate-card-set"><i class="bi bi-copy"></i> Duplicate Set</button>
+          <div class="ww-set-table-wrap">
+            <table class="ww-set-table">
+              <thead>
+                <tr>
+                  <th class="col-set">SET</th>
+                  <th class="col-prev">PREVIOUS</th>
+                  <th class="col-reps">REPS</th>
+                  <th class="col-weight">WEIGHT (KG)</th>
+                  <th class="col-notes">NOTES</th>
+                  <th class="col-act"></th>
+                </tr>
+              </thead>
+              <tbody>
+                ${ex.sets.map((s, sIdx) => {
+                  const prev = previousSets[sIdx] || '—';
+                  return `
+                    <tr class="workout-set-row" data-set-idx="${sIdx}">
+                      <td class="col-set"><strong>${sIdx + 1}</strong></td>
+                      <td class="col-prev">${prev}</td>
+                      <td class="col-reps"><input type="number" min="0" class="ww-set-input ww-set-num input-reps" value="${s.reps}"></td>
+                      <td class="col-weight"><input type="number" min="0" step="0.5" class="ww-set-input ww-set-num input-weight" value="${s.weight}"></td>
+                      <td class="col-notes"><input type="text" class="ww-set-input ww-set-notes input-notes" value="${s.notes || ''}" placeholder="Warmup, dropset..."></td>
+                      <td class="col-act"><button type="button" class="ww-btn-delete-set btn-delete-set" aria-label="Delete set"><i class="bi bi-trash3"></i></button></td>
+                    </tr>
+                  `;
+                }).join('')}
+              </tbody>
+            </table>
+          </div>
+          <div class="ww-set-actions">
+            <button type="button" class="ww-btn-action ww-btn-add-set btn-add-card-set"><i class="bi bi-plus-lg"></i> Add Set</button>
+            <button type="button" class="ww-btn-action btn-duplicate-card-set"><i class="bi bi-copy"></i> Duplicate Set</button>
           </div>
         </div>
       `;
     }
 
-    const baseEx = window.EXERCISES.find(e => e.id === ex.exerciseId) || ex;
-    const thumbUrl = baseEx.thumbnail || 'assets/exercises/bench-press.webp';
-
     card.innerHTML = `
-      <div class="card-body p-3 d-flex flex-column gap-2">
-        <div class="d-flex justify-content-between align-items-start">
-          <div class="d-flex gap-3 align-items-center">
-            <div class="ww-card-thumb-container" style="width:40px; height:40px; border-radius:8px; overflow:hidden; flex-shrink:0; background:#000; display:flex; align-items:center; justify-content:center;">
-              <img src="${thumbUrl}" alt="" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';" style="width:100%; height:100%; object-fit:cover;">
-              <div style="display:none; width:100%; height:100%; align-items:center; justify-content:center; background:rgba(108,92,231,0.15); color:var(--purple); font-size:18px;"><i class="bi ${ex.icon || 'bi-lightning-charge-fill'}"></i></div>
+      <div class="ww-card-body">
+        <div class="ww-card-top">
+          <div class="ww-card-identity">
+            <div class="ww-card-thumb-container">
+              <img src="${media.thumbUrl}" data-fallback="${media.fallbackThumb}" alt="${ex.name}" onerror="if(this.dataset.fallback && this.src !== this.dataset.fallback){this.src=this.dataset.fallback;this.dataset.fallback='';}else{this.style.display='none'; this.nextElementSibling.style.display='flex';}">
+              <div class="ww-card-thumb-fallback"><i class="bi ${ex.icon || 'bi-lightning-charge-fill'}"></i></div>
             </div>
             <div>
-              <h4 style="margin:0; font-size:16px; font-weight:700;">${ex.name}</h4>
-              <div style="display:flex; gap:6px; margin-top:4px;">
-                <span style="font-size:9.5px; padding:2px 6px; border-radius:4px; font-weight:600; background:var(--purple-soft); color:var(--purple);"><i class="bi bi-person-arms-up"></i> ${ex.primaryMuscle || ex.category}</span>
-                <span style="font-size:9.5px; padding:2px 6px; border-radius:4px; font-weight:600; background:var(--blue-soft); color:var(--blue);"><i class="bi bi-tools"></i> ${ex.equipment || 'Bodyweight'}</span>
+              <h4 class="ww-card-title">${ex.name}</h4>
+              <div class="ww-card-tags">
+                <span class="ww-card-tag ww-tag-purple"><i class="bi bi-person-arms-up"></i> ${ex.primaryMuscle || ex.category}</span>
+                <span class="ww-card-tag ww-tag-blue"><i class="bi bi-tools"></i> ${ex.equipment || 'Bodyweight'}</span>
               </div>
             </div>
           </div>
-          <div class="d-flex gap-2 align-items-center">
-            <button class="btn btn-link text-white p-0 btn-toggle-collapse" style="font-size:18px; border:none; outline:none;"><i class="bi ${ex.collapsed ? 'bi-chevron-down' : 'bi-chevron-up'}"></i></button>
-          </div>
+          <button type="button" class="ww-btn-collapse btn-toggle-collapse" aria-label="Toggle exercise sets"><i class="bi ${ex.collapsed ? 'bi-chevron-down' : 'bi-chevron-up'}"></i></button>
         </div>
-        
-        <div class="d-flex justify-content-between" style="font-size:12px; border-top:1px solid rgba(255,255,255,0.04); padding-top:8px; margin:4px 0;">
-          <div><span style="color:var(--muted);">Last Workout:</span> <strong>${lastPerformance}</strong></div>
-          <div><span style="color:var(--muted);">PR Weight:</span> <strong>${prWeight}</strong></div>
+
+        <div class="ww-card-meta-bar">
+          <div><span>Last Workout:</span> <strong>${lastPerformance}</strong></div>
+          <div><span>PR Weight:</span> <strong>${prWeight}</strong></div>
         </div>
 
         ${setsContentHTML}
 
-        <div class="d-flex gap-3 justify-content-end" style="border-top: 1px solid rgba(255,255,255,0.04); padding-top:8px; font-size:13px; font-weight:500;">
-          <button type="button" class="btn btn-link text-white p-0 btn-edit-card" style="text-decoration:none;"><i class="bi bi-pencil-square"></i> Edit</button>
-          <button type="button" class="btn btn-link text-white p-0 btn-duplicate-card" style="text-decoration:none;"><i class="bi bi-copy"></i> Duplicate</button>
-          <button type="button" class="btn btn-link text-danger p-0 btn-delete-card" style="text-decoration:none;"><i class="bi bi-trash3"></i> Delete</button>
+        <div class="ww-card-footer-actions">
+          <button type="button" class="ww-card-btn btn-edit-card"><i class="bi bi-pencil-square"></i> Edit</button>
+          <button type="button" class="ww-card-btn btn-duplicate-card"><i class="bi bi-copy"></i> Duplicate</button>
+          <button type="button" class="ww-card-btn ww-card-btn-danger btn-delete-card"><i class="bi bi-trash3"></i> Delete</button>
         </div>
       </div>
     `;

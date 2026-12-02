@@ -320,16 +320,22 @@ const ExerciseLibrary = {
       const fav = localIsFavorite(ex.id);
       const badgeColor = ex.difficulty === 'Beginner' ? 'text-green bg-green-soft' :
                          ex.difficulty === 'Intermediate' ? 'text-blue bg-blue-soft' : 'text-orange bg-orange-soft';
-      
+      const isVideo = ex.preview && (ex.preview.endsWith('.mp4') || ex.preview.endsWith('.webm'));
+      const primaryThumb = (!isVideo && ex.preview) ? ex.preview : (ex.thumbnail || '/static/assets/exercises/barbell-bench-press.webp');
+      const fallbackThumb = ex.thumbnail || '/static/assets/exercises/barbell-bench-press.webp';
+
       return `
         <div class="ae-ex-card card-premium-layout" data-id="${ex.id}" style="display:flex; flex-direction:row; align-items:center; padding:12px 16px; gap:16px; border:1px solid var(--line); border-radius:16px; text-align:left; background:var(--surface); transition:all 0.2s; cursor:pointer; width:100%; box-sizing:border-box; min-height:124px; position:relative;" role="button" tabindex="0">
           
-          <!-- Left Side: Static Thumbnail -->
-          <div class="card-thumb-wrapper" style="width:100px; height:100px; flex-shrink:0; border-radius:12px; overflow:hidden; background:#ffffff; display:flex; align-items:center; justify-content:center; border:1px solid rgba(0,0,0,0.04); position:relative;">
-            <img src="${ex.thumbnail}" alt="${ex.name}" class="card-thumb" style="width:100%; height:100%; object-fit:contain; transition:transform 0.3s ease;">
+          <!-- Left Side: Working Exercise GIF/Image Preview -->
+          <div class="card-thumb-wrapper" style="width:100px; height:100px; flex-shrink:0; border-radius:12px; overflow:hidden; background:#ffffff; display:flex; align-items:center; justify-content:center; border:1px solid rgba(0,0,0,0.06); position:relative;">
+            <img src="${primaryThumb}" data-fallback="${fallbackThumb}" alt="${ex.name}" loading="lazy" class="card-thumb" style="width:100%; height:100%; object-fit:contain; transition:transform 0.3s ease;" onerror="if(this.dataset.fallback && this.src !== this.dataset.fallback){this.src=this.dataset.fallback;this.dataset.fallback='';}else{this.style.display='none';this.nextElementSibling.style.display='flex';}">
+            <div class="card-thumb-fallback" style="display:none; width:100%; height:100%; align-items:center; justify-content:center; background:var(--purple-light); color:var(--purple); font-size:26px;">
+              <i class="bi ${ex.icon || 'bi-lightning-charge-fill'}"></i>
+            </div>
             
             <!-- Favorite button inside thumb wrapper -->
-            <button type="button" class="ex-fav-btn ${fav ? 'active' : ''}" data-fav="${ex.id}" style="position:absolute; top:6px; right:6px; z-index:2; background:rgba(255,255,255,0.85); border:none; display:flex; align-items:center; justify-content:center; width:24px; height:24px; border-radius:50%; font-size:12px; color:var(--purple); cursor:pointer; transition:transform 0.15s;" title="Favorite">
+            <button type="button" class="ex-fav-btn ${fav ? 'active' : ''}" data-fav="${ex.id}" style="position:absolute; top:6px; right:6px; z-index:2; background:rgba(255,255,255,0.88); border:1px solid rgba(0,0,0,0.06); display:flex; align-items:center; justify-content:center; width:24px; height:24px; border-radius:50%; font-size:12px; color:var(--purple); cursor:pointer; transition:transform 0.15s;" title="Favorite">
               ${fav ? '♥' : '♡'}
             </button>
           </div>

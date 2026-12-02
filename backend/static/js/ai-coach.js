@@ -10,12 +10,28 @@ const AICoach = {
   activeConversationId: null,
   isGenerating: false,
   activeTypingTimer: null,
+  activeMode: 'coach',
 
   async init() {
+    const params = new URLSearchParams(window.location.search);
+    const requestedMode = (params.get('mode') || '').toLowerCase();
+    const modeMap = {
+      study: 'study',
+      fitness: 'fitness',
+      nutrition: 'nutrition',
+      productivity: 'coach',
+      coach: 'coach'
+    };
+    this.activeMode = modeMap[requestedMode] || 'coach';
+
     await this.loadConversations();
     this.setupListeners();
     this.renderHistory();
     this.renderSuggestedPrompts();
+
+    if (requestedMode && params.get('new') === '1') {
+      await this.startNewChat();
+    }
     
     // Setup date display in navbar
     const dateEl = document.getElementById('currentDate');
@@ -145,7 +161,7 @@ const AICoach = {
   async startNewChat() {
     this.activeConversationId = null;
     try {
-      const newConv = await aiService.createConversation('coach', 'New Chat');
+      const newConv = await aiService.createConversation(this.activeMode || 'coach', 'New Chat');
       if (newConv && newConv.id) {
         const convObj = {
           id: newConv.id,
@@ -371,7 +387,7 @@ const AICoach = {
     // Start or select active conversation
     if (!this.activeConversationId) {
       try {
-        const newConv = await aiService.createConversation('coach', text.slice(0, 30));
+        const newConv = await aiService.createConversation(this.activeMode || 'coach', text.slice(0, 30));
         this.activeConversationId = newConv.id;
         this.conversations.unshift({
           id: newConv.id,

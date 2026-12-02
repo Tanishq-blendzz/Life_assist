@@ -267,6 +267,7 @@ ul { list-style: none; margin: 0; padding: 0; }
 }
 
 .topbar-date {
+  display: inline-flex;
   align-items: center;
   gap: 8px;
   font-size: 14.5px;
@@ -1199,6 +1200,9 @@ body.dark-mode .streak-card {
 .live-session-actions { display: flex; gap: 8px; }
 
 .btn-live-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   border: 1.5px solid rgba(255,255,255,0.5);
   background: rgba(255,255,255,0.12);
   color: #fff;
@@ -2169,4 +2173,192 @@ body.coach-minimized .coach-sidebar {
 @keyframes emptyStateFloat {
   0%, 100% { transform: translateY(0); }
   50% { transform: translateY(-6px); }
+}
+
+/* ---------- Dashboard Today's Plan scroll containment ---------- */
+#taskList {
+  max-height: 330px;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+/* ---------- Dashboard AI Coach Interactive Widget ---------- */
+.coach-widget-body {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+
+.coach-panel-minimized .coach-widget-body {
+  display: none;
+}
+
+.coach-panel-minimized .panel-header {
+  margin-bottom: 0;
+}
+
+.coach-expand-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 13, 26, 0.55);
+  backdrop-filter: blur(4px);
+  z-index: 1040;
+}
+
+.coach-panel-expanded {
+  position: fixed !important;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: min(680px, 92vw);
+  height: min(620px, 86vh);
+  z-index: 1050;
+  box-shadow: 0 24px 64px rgba(15, 13, 26, 0.35) !important;
+}
+
+.coach-chat-view {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 290px;
+  gap: 10px;
+}
+
+.coach-chat-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--border);
+}
+
+.coach-back-btn,
+.coach-full-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--purple);
+  background: var(--purple-soft);
+  border: none;
+  border-radius: 8px;
+  padding: 5px 10px;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.coach-back-btn:hover,
+.coach-full-link:hover {
+  background: var(--purple);
+  color: #ffffff;
+}
+
+.coach-active-badge {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.coach-chat-messages {
+  flex: 1;
+  min-height: 180px;
+  max-height: 250px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 6px 4px;
+}
+
+.coach-panel-expanded .coach-chat-messages {
+  max-height: none;
+}
+
+.coach-msg {
+  display: flex;
+}
+
+.coach-msg.user {
+  justify-content: flex-end;
+}
+
+.coach-msg.ai {
+  justify-content: flex-start;
+}
+
+.coach-msg-bubble {
+  max-width: 86%;
+  padding: 9px 12px;
+  border-radius: 12px;
+  font-size: 12.5px;
+  line-height: 1.45;
+  word-break: break-word;
+}
+
+.coach-msg.user .coach-msg-bubble {
+  background: var(--purple);
+  color: #ffffff;
+  border-bottom-right-radius: 4px;
+}
+
+.coach-msg.ai .coach-msg-bubble {
+  background: var(--bg);
+  color: var(--text-primary);
+  border: 1px solid var(--border);
+  border-bottom-left-radius: 4px;
+}
+
+.coach-msg-thinking {
+  color: var(--purple) !important;
+  font-weight: 600;
+}
+
+.coach-chat-form {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-top: 6px;
+  border-top: 1px solid var(--border);
+}
+
+.coach-chat-input {
+  flex: 1;
+  min-width: 0;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-primary);
+  border-radius: 10px;
+  padding: 8px 12px;
+  font-size: 13px;
+  outline: none;
+}
+
+.coach-chat-input:focus {
+  border-color: var(--purple);
+}
+
+.coach-chat-send {
+  width: 36px;
+  height: 36px;
+  border: none;
+  border-radius: 10px;
+  background: var(--purple);
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.coach-chat-send:hover:not(:disabled) {
+  background: var(--purple-dark);
+}
+
+.coach-chat-send:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
 }

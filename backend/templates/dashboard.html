@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>LifeAssist AI — Dashboard</title>
+  <link rel="icon" type="image/svg+xml" href="/static/favicon.svg" />
 
   <!-- Google Fonts -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -79,14 +80,9 @@
           <p class="welcome-subtitle">Track. Improve. Achieve. Repeat.</p>
         </div>
 
-        <div class="topbar-date d-none d-md-flex">
+        <div class="topbar-date d-none d-md-flex align-items-center gap-2">
           <i class="bi bi-calendar3"></i>
           <span id="currentDate">Friday, 17 May 2026</span>
-        </div>
-
-        <div class="topbar-search">
-          <i class="bi bi-search"></i>
-          <input type="text" id="searchInput" placeholder="Search anything..." aria-label="Search" />
         </div>
 
         <div class="topbar-actions">
@@ -212,18 +208,7 @@
             </div>
             <a href="/planner" class="btn-link text-decoration-none">View All</a>
           </div>
-          <ul class="task-list" id="taskList">
-            <li class="task-item" data-done="true">
-              <div class="task-icon-box bg-purple-soft"><i class="bi bi-mortarboard text-purple"></i></div>
-              <div class="task-info">
-                <div class="task-time">9:00 AM – 11:00 AM</div>
-                <div class="task-title">DBMS Chapter 3</div>
-              </div>
-              <button class="task-status-btn" aria-label="Toggle task complete">
-                <i class="bi bi-check-circle-fill"></i>
-              </button>
-            </li>
-          </ul>
+          <ul class="task-list" id="taskList"></ul>
         </div>
 
         <!-- Weekly Progress -->
@@ -247,60 +232,86 @@
         </div>
 
         <!-- AI Coach Panel -->
-        <div class="panel coach-panel">
+        <div class="panel coach-panel" id="dashboardCoachPanel">
           <div class="panel-header">
             <div>
-              <h2 class="panel-title"><i class="bi bi-robot"></i> AI Coach</h2>
-              <p class="panel-subtitle">Always here to help you!</p>
+              <h2 class="panel-title"><i class="bi bi-robot"></i> <span id="coachPanelTitle">AI Coach</span></h2>
+              <p class="panel-subtitle" id="coachPanelSubtitle">Always here to help you!</p>
             </div>
             <div class="coach-header-actions">
-              <button class="icon-btn-sm"><i class="bi bi-arrows-angle-expand"></i></button>
-              <button class="icon-btn-sm"><i class="bi bi-x-lg"></i></button>
+              <button type="button" class="icon-btn-sm" id="coachExpandBtn" title="Expand AI Coach" aria-label="Expand AI Coach"><i class="bi bi-arrows-angle-expand"></i></button>
+              <button type="button" class="icon-btn-sm" id="coachCloseBtn" title="Minimize AI Coach" aria-label="Minimize AI Coach"><i class="bi bi-x-lg"></i></button>
             </div>
           </div>
-          <p class="coach-prompt">Which coach would you like to talk to?</p>
 
-          <div class="coach-list">
-            <button class="coach-card" data-coach="study">
-              <div class="coach-icon bg-purple-soft"><i class="bi bi-mortarboard-fill text-purple"></i></div>
-              <div class="coach-info">
-                <div class="coach-name">Study Coach</div>
-                <div class="coach-desc">Get help with topics, doubts, notes</div>
-              </div>
-              <i class="bi bi-chevron-right coach-arrow"></i>
-            </button>
+          <div class="coach-widget-body" id="coachWidgetBody">
+            <div id="coachSelectorView">
+              <p class="coach-prompt">Which coach would you like to talk to?</p>
 
-            <button class="coach-card" data-coach="fitness">
-              <div class="coach-icon bg-green-soft"><i class="bi bi-lightning-charge-fill text-green"></i></div>
-              <div class="coach-info">
-                <div class="coach-name">Fitness Coach</div>
-                <div class="coach-desc">Workout plans, form tips, progress</div>
-              </div>
-              <i class="bi bi-chevron-right coach-arrow"></i>
-            </button>
+              <div class="coach-list">
+                <button type="button" class="coach-card" data-coach="study">
+                  <div class="coach-icon bg-purple-soft"><i class="bi bi-mortarboard-fill text-purple"></i></div>
+                  <div class="coach-info">
+                    <div class="coach-name">Study Coach</div>
+                    <div class="coach-desc">Get help with topics, doubts, notes</div>
+                  </div>
+                  <i class="bi bi-chevron-right coach-arrow"></i>
+                </button>
 
-            <button class="coach-card" data-coach="nutrition">
-              <div class="coach-icon bg-orange-soft"><i class="bi bi-egg-fried text-orange"></i></div>
-              <div class="coach-info">
-                <div class="coach-name">Nutrition Coach</div>
-                <div class="coach-desc">Meal plans, recipes, nutrition info</div>
-              </div>
-              <i class="bi bi-chevron-right coach-arrow"></i>
-            </button>
+                <button type="button" class="coach-card" data-coach="fitness">
+                  <div class="coach-icon bg-green-soft"><i class="bi bi-lightning-charge-fill text-green"></i></div>
+                  <div class="coach-info">
+                    <div class="coach-name">Fitness Coach</div>
+                    <div class="coach-desc">Workout plans, form tips, progress</div>
+                  </div>
+                  <i class="bi bi-chevron-right coach-arrow"></i>
+                </button>
 
-            <button class="coach-card" data-coach="productivity">
-              <div class="coach-icon bg-blue-soft"><i class="bi bi-rose text-blue"></i></div>
-              <div class="coach-info">
-                <div class="coach-name">Productivity Coach</div>
-                <div class="coach-desc">Stay focused &amp; build better habits</div>
+                <button type="button" class="coach-card" data-coach="nutrition">
+                  <div class="coach-icon bg-orange-soft"><i class="bi bi-egg-fried text-orange"></i></div>
+                  <div class="coach-info">
+                    <div class="coach-name">Nutrition Coach</div>
+                    <div class="coach-desc">Meal plans, recipes, nutrition info</div>
+                  </div>
+                  <i class="bi bi-chevron-right coach-arrow"></i>
+                </button>
+
+                <button type="button" class="coach-card" data-coach="productivity">
+                  <div class="coach-icon bg-blue-soft"><i class="bi bi-bullseye text-blue"></i></div>
+                  <div class="coach-info">
+                    <div class="coach-name">Productivity Coach</div>
+                    <div class="coach-desc">Stay focused &amp; build better habits</div>
+                  </div>
+                  <i class="bi bi-chevron-right coach-arrow"></i>
+                </button>
               </div>
-              <i class="bi bi-chevron-right coach-arrow"></i>
-            </button>
+
+              <button type="button" class="btn-start-chat" id="startChatBtn">
+                <i class="bi bi-send"></i> Start New Chat
+              </button>
+            </div>
+
+            <div class="coach-chat-view d-none" id="dashboardCoachChatView">
+              <div class="coach-chat-bar">
+                <button type="button" class="coach-back-btn" id="coachBackBtn">
+                  <i class="bi bi-arrow-left"></i> Coaches
+                </button>
+                <span class="coach-active-badge" id="coachActiveBadge">AI Coach</span>
+                <a href="/ai-coach" class="coach-full-link" id="coachOpenFullLink" title="Open full AI Coach page">
+                  Full Page <i class="bi bi-box-arrow-up-right"></i>
+                </a>
+              </div>
+
+              <div class="coach-chat-messages" id="dashboardCoachMessages"></div>
+
+              <form class="coach-chat-form" id="dashboardCoachForm">
+                <input type="text" class="coach-chat-input" id="dashboardCoachInput" placeholder="Ask your coach anything..." autocomplete="off" />
+                <button type="submit" class="coach-chat-send" id="dashboardCoachSendBtn" aria-label="Send message">
+                  <i class="bi bi-send-fill"></i>
+                </button>
+              </form>
+            </div>
           </div>
-
-          <button class="btn-start-chat" id="startChatBtn">
-            <i class="bi bi-send"></i> Start New Chat
-          </button>
         </div>
 
       </section>
