@@ -178,59 +178,39 @@
   function seedIfEmpty() {
     const existing = localStorage.getItem(STORAGE_KEY);
     if (existing) {
-      journals = JSON.parse(existing);
-      return;
+      try {
+        const parsed = JSON.parse(existing);
+        const legacySampleTitles = new Set([
+          'A Productive Day',
+          'Leg Day Progress',
+          'Exam Preparation Plan',
+          'Grateful Moments',
+          'Nutrition and Meals',
+          'Thoughts Before Sleep'
+        ]);
+        if (Array.isArray(parsed)) {
+          const isPureSampleSeed = parsed.length === 6 && parsed.every(j => legacySampleTitles.has(j.title));
+          if (!isPureSampleSeed) {
+            journals = parsed;
+            return;
+          }
+        }
+      } catch (e) {}
     }
 
-    const samples = [
-      { offset: 1, title: 'A Productive Day', mood: 'Motivated', content: 'Today was really productive. I completed my assignment and went to the gym afterwards. Feeling accomplished and ready for tomorrow.' },
-      { offset: 2, title: 'Leg Day Progress', mood: 'Confident', content: 'Great leg workout today! Squats felt strong and I increased the weight. Progress is slow but steady, and that is exactly the point.' },
-      { offset: 3, title: 'Exam Preparation Plan', mood: 'Calm', content: 'Planned my study schedule for the upcoming exams. Need to focus more on the topics I have been avoiding and stay consistent this week.' },
-      { offset: 4, title: 'Grateful Moments', mood: 'Grateful', content: 'Spent quality time with family and learned something new about myself. Grateful for the small, quiet moments that make up a good life.' },
-      { offset: 5, title: 'Nutrition and Meals', mood: 'Happy', content: 'Ate clean today. Hit my protein goals and drank enough water. Small wins add up, and I can already feel the difference in my energy.' },
-      { offset: 6, title: 'Thoughts Before Sleep', mood: 'Tired', content: 'Feeling a bit tired but motivated for tomorrow. Sleep is important, so winding down early tonight instead of scrolling on my phone.' },
-    ];
-
-    const now = new Date();
-    journals = samples.map((s, i) => {
-      const d = new Date(now);
-      d.setDate(d.getDate() - s.offset);
-      const moodObj = MOODS.find(m => m.name === s.mood);
-      const created = new Date(d);
-      created.setHours(20, Math.floor(Math.random() * 50), 0, 0);
-      return {
-        id: uid(),
-        title: s.title,
-        content: s.content,
-        mood: moodObj.name,
-        moodEmoji: moodObj.emoji,
-        date: dateKey(d),
-        createdAt: created.toISOString(),
-        updatedAt: created.toISOString(),
-        favorite: i === 3,
-        pinned: i === 0,
-        archived: false,
-        wordCount: countWords(s.content),
-        charCount: s.content.length,
-        readingTime: Math.max(1, Math.round(countWords(s.content) / 200)),
-      };
-    });
-
+    journals = [];
     saveJournals();
   }
 
   function seedNotificationsIfEmpty() {
     const existing = localStorage.getItem(NOTIF_KEY);
     if (existing) {
-      notifications = JSON.parse(existing);
-      return;
+      try {
+        notifications = JSON.parse(existing);
+        return;
+      } catch (e) {}
     }
-    notifications = [
-      { id: uid(), icon: 'bi-journal-plus', title: 'Journal Reminder', desc: "Don't forget to write in your journal today.", time: new Date().toISOString(), read: false },
-      { id: uid(), icon: 'bi-fire', title: 'Writing Streak', desc: "You're on a roll! Keep your streak alive.", time: new Date(Date.now() - 3600e3).toISOString(), read: false },
-      { id: uid(), icon: 'bi-stars', title: 'Daily Motivation', desc: '"Small steps every day lead to big changes."', time: new Date(Date.now() - 5 * 3600e3).toISOString(), read: false },
-      { id: uid(), icon: 'bi-emoji-smile', title: 'Reflection Reminder', desc: 'Take a moment to reflect on how your week went.', time: new Date(Date.now() - 26 * 3600e3).toISOString(), read: true },
-    ];
+    notifications = [];
     saveNotifications();
   }
 
@@ -1008,8 +988,16 @@
   }
 
   if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', init);
+    document.addEventListener('DOMContentLoaded', () => {
+      init();
+      if (new URLSearchParams(window.location.search).get('action') === 'write') {
+        document.getElementById('journalTitle')?.focus();
+      }
+    });
   } else {
     init();
+    if (new URLSearchParams(window.location.search).get('action') === 'write') {
+      document.getElementById('journalTitle')?.focus();
+    }
   }
 })();

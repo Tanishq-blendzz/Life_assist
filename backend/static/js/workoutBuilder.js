@@ -73,9 +73,36 @@ const WorkoutBuilder = {
 
   resumeSession() {
     if (this.activeWorkout) {
+      Timer.start(this.activeWorkout.startTime);
       UI.showWorkoutWorkspace();
       this.render();
+      UI.showToast(`Resumed "${this.activeWorkout.name || 'Workout'}"`);
+      return;
     }
+
+    const history = Storage.getWorkoutHistory();
+    if (history && history.length > 0) {
+      const lastWorkout = history[history.length - 1];
+      this.activeWorkout = {
+        name: lastWorkout.name || 'Workout',
+        startTime: Date.now(),
+        exercises: (lastWorkout.exercises || []).map(ex => ({
+          ...ex,
+          collapsed: false,
+          sets: (ex.sets && ex.sets.length)
+            ? ex.sets.map(s => ({ reps: s.reps || 10, weight: s.weight || 0, notes: s.notes || '' }))
+            : [{ reps: 10, weight: 20, notes: '' }]
+        }))
+      };
+      this.saveState();
+      Timer.start(this.activeWorkout.startTime);
+      UI.showWorkoutWorkspace();
+      this.render();
+      UI.showToast(`Resumed "${this.activeWorkout.name}"`);
+      return;
+    }
+
+    UI.showToast("No previous workout found. Start a new workout!");
   },
 
   cancelSession() {
@@ -715,6 +742,9 @@ const WorkoutBuilder = {
 
     // Add to history
     const history = Storage.getWorkoutHistory();
+    const muscleCalories = typeof window.computeWorkoutMuscleCalories === 'function'
+      ? window.computeWorkoutMuscleCalories(this.activeWorkout.exercises, estCalories)
+      : {};
     const entry = {
       id: 'h' + Math.random().toString(36).slice(2, 9),
       name: this.activeWorkout.name || 'Workout',
@@ -723,19 +753,27 @@ const WorkoutBuilder = {
       exercises: this.activeWorkout.exercises,
       totalSets,
       totalReps,
-      estCalories
+      estCalories,
+      muscleCalories
     };
     history.push(entry);
     Storage.saveWorkoutHistory(history);
 
+    if (typeof window.renderWorkoutHistoryModal === 'function') {
+      window.renderWorkoutHistoryModal();
+    }
+
     // Legacy support trigger (to keep the statistics dashboard up-to-date)
     if (window.log && typeof window.saveLog === 'function') {
-      const primaryCategory = this.activeWorkout.exercises[0]?.category || 'Legs';
+      const primaryMuscle = Object.keys(muscleCalories)[0] || (typeof window.detectExerciseMuscles === 'function'
+        ? (window.detectExerciseMuscles(this.activeWorkout.exercises[0])[0] || 'Legs')
+        : 'Legs');
       window.log.push({
         id: 'legacy-' + entry.id,
         date: entry.date,
         name: entry.name,
-        muscle: primaryCategory,
+        muscle: primaryMuscle,
+        muscleCalories,
         duration: durationMin,
         calories: estCalories,
         exercises: this.activeWorkout.exercises.length,
@@ -857,14 +895,17 @@ const WorkoutBuilder = {
     this.activeWorkout = {
       name: selectedPlan.name,
       startTime: Date.now(),
-      exercises: selectedPlan.exerciseList.map(ex => ({
+      exercises: (selectedPlan.exerciseList || []).map(ex => ({
         exerciseId: ex.exerciseId,
         name: ex.name,
         category: ex.category,
+        primaryMuscle: ex.primaryMuscle || ex.category,
         equipment: ex.equipment,
         icon: ex.icon,
         collapsed: false,
-        sets: ex.sets && ex.sets.length ? ex.sets.map(s => ({ reps: s.reps, weight: s.weight })) : [{ reps: 10, weight: 20 }]
+        sets: ex.sets && ex.sets.length
+          ? ex.sets.map(s => ({ reps: s.reps, weight: s.weight, notes: s.notes || '' }))
+          : [{ reps: 10, weight: 20, notes: '' }]
       }))
     };
 

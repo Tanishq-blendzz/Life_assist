@@ -55,52 +55,25 @@ function showToast(msg){
 /* ---------------- Seed Data ---------------- */
 
 function seedPlan(){
-  return [
-    { id: uid(), name:'Chest Workout', exercises:6, duration:45, calories:420, muscle:'Chest', status:'completed', kind:'exercises' },
-    { id: uid(), name:'10 min Cardio', exercises:1, duration:10, calories:110, muscle:'Cardio', status:'pending', kind:'warmup' },
-    { id: uid(), name:'Abs Workout', exercises:6, duration:20, calories:180, muscle:'Abs', status:'pending', kind:'exercises' },
-    { id: uid(), name:'Stretching', exercises:1, duration:5, calories:20, muscle:'Legs', status:'pending', kind:'stretch' },
-  ];
-}
-
-// Deterministic pseudo-random for stable seed history
-function seededRandom(seed){
-  let s = seed;
-  return function(){
-    s = (s * 9301 + 49297) % 233280;
-    return s / 233280;
-  };
+  return [];
 }
 
 function seedLog(){
-  const rand = seededRandom(42);
-  const log = [];
-  const today = new Date();
-  const monday = startOfWeek(today);
-
-  // Build 8 weeks of history (this week back to 7 weeks ago)
-  for(let w = 7; w >= 0; w--){
-    for(let d = 0; d < 7; d++){
-      const date = new Date(monday);
-      date.setDate(monday.getDate() - (w*7) + d);
-      if(date > today) continue;
-      // Skip some days randomly (rest days)
-      if(rand() < 0.28) continue;
-      const muscle = MUSCLE_ORDER[Math.floor(rand()*MUSCLE_ORDER.length)];
-      const duration = 20 + Math.floor(rand()*50);
-      const calories = 150 + Math.floor(rand()*450);
-      log.push({
-        id: uid(),
-        date: date.toISOString().slice(0,10),
-        name: muscle + ' Workout',
-        muscle,
-        duration,
-        calories,
-        workouts: 1
-      });
-    }
+  const history = typeof Storage !== 'undefined' && Storage.getWorkoutHistory ? Storage.getWorkoutHistory() : [];
+  if (Array.isArray(history) && history.length > 0) {
+    return history.map(h => ({
+      id: h.id,
+      date: h.date,
+      name: h.name,
+      muscle: (h.exercises && h.exercises[0]?.category) || 'Chest',
+      duration: h.durationMin || 0,
+      calories: h.estCalories || 0,
+      exercises: (h.exercises || []).length,
+      sets: h.totalSets || 0,
+      workouts: 1
+    }));
   }
-  return log;
+  return [];
 }
 
 /* ---------------- State ---------------- */
@@ -112,7 +85,16 @@ let notifications = misc.notifications;
 
 function loadPlan(){
   const raw = localStorage.getItem(LS_PLAN);
-  if(raw){ try { return JSON.parse(raw); } catch(e){} }
+  if(raw){
+    try {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) {
+        const legacyNames = new Set(['Chest Workout', '10 min Cardio', 'Abs Workout', 'Stretching']);
+        const isPureLegacySeed = parsed.length === 4 && parsed.every(item => legacyNames.has(item.name));
+        if (!isPureLegacySeed) return parsed;
+      }
+    } catch(e){}
+  }
   const seeded = seedPlan();
   localStorage.setItem(LS_PLAN, JSON.stringify(seeded));
   return seeded;
@@ -130,12 +112,8 @@ function loadMisc(){
   const raw = localStorage.getItem(LS_MISC);
   if(raw){ try { return JSON.parse(raw); } catch(e){} }
   const seeded = {
-    protein: { current:120, goal:150 },
-    notifications: [
-      { title:'Workout Reminder', time:'09:30 AM', text:'Time for your Chest Workout today!' },
-      { title:'Goal Achieved 🎉', time:'Yesterday', text:'You hit your weekly calorie burn goal.' },
-      { title:'New Personal Best', time:'2 days ago', text:'Bench Press volume up 8% this week.' },
-    ]
+    protein: { current: 0, goal: 150 },
+    notifications: []
   };
   localStorage.setItem(LS_MISC, JSON.stringify(seeded));
   return seeded;
@@ -353,6 +331,90 @@ function renderStats(){
 
 /* ---------------- Rendering: Muscle Group Focus ---------------- */
 
+function mapTextToMuscleGroups(text) {
+  if (!text) return [];
+  const t = String(text).toLowerCase();
+  const hits = new Set();
+
+  if (/\b(bicep|biceps|tricep|triceps|forearm|forearms|arm|arms|curl|pushdown|skullcrusher|dip|extension)\b/.test(t)) {
+    hits.add('Arms');
+  }
+  if (/\b(chest|pectoral|pectorals|pec|pecs|bench press|fly|flye|push up|push-up|pushup|crossover)\b/.test(t)) {
+    hits.add('Chest');
+  }
+  if (/\b(shoulder|shoulders|deltoid|deltoids|delt|delts|lateral raise|overhead press|military press|arnold press|face pull|shrug)\b/.test(t)) {
+    hits.add('Shoulders');
+  }
+  if (/\b(back|lat|lats|latissimus|trap|traps|trapezius|rhomboid|rhomboids|erector|deadlift|row|pulldown|pull up|pull-up|chin up|chin-up)\b/.test(t)) {
+    hits.add('Back');
+  }
+  if (/\b(leg|legs|quad|quads|quadricep|quadriceps|hamstring|hamstrings|glute|glutes|calf|calves|thigh|squat|lunge|leg press|leg curl|leg extension|hip thrust|rdl)\b/.test(t)) {
+    hits.add('Legs');
+  }
+  if (/\b(ab|abs|abdominal|abdominals|core|oblique|obliques|crunch|plank|sit up|sit-up|russian twist|leg raise)\b/.test(t)) {
+    hits.add('Abs');
+  }
+
+  return Array.from(hits);
+}
+
+function detectExerciseMuscles(ex) {
+  if (!ex) return [];
+  const baseEx = (window.EXERCISES || []).find(e => e.id === (ex.exerciseId || ex.id)) || ex;
+  const groups = new Set();
+
+  // 1. Primary Muscle, Secondary Muscles, Target Area / Category
+  const primarySources = [
+    baseEx.primaryMuscle,
+    baseEx.muscle,
+    baseEx.category,
+    baseEx.targetArea
+  ];
+  primarySources.forEach(src => {
+    mapTextToMuscleGroups(src).forEach(g => groups.add(g));
+  });
+
+  if (Array.isArray(baseEx.secondaryMuscles)) {
+    baseEx.secondaryMuscles.forEach(m => mapTextToMuscleGroups(m).forEach(g => groups.add(g)));
+  } else if (typeof baseEx.secondary === 'string' && baseEx.secondary !== 'None') {
+    mapTextToMuscleGroups(baseEx.secondary).forEach(g => groups.add(g));
+  }
+
+  // 2. Keyword fallback on exercise name if still empty
+  if (groups.size === 0 && (baseEx.name || ex.name)) {
+    mapTextToMuscleGroups(baseEx.name || ex.name).forEach(g => groups.add(g));
+  }
+
+  return Array.from(groups);
+}
+window.detectExerciseMuscles = detectExerciseMuscles;
+
+function computeWorkoutMuscleCalories(exercises = [], totalCalories = 0) {
+  const weights = {};
+  let totalWeight = 0;
+
+  (exercises || []).forEach(ex => {
+    const setsCount = Math.max(1, (ex.sets && ex.sets.length) || 1);
+    const detected = detectExerciseMuscles(ex);
+    if (detected.length === 0) return;
+    // Primary gets slightly more weight if multiple detected, or split evenly
+    detected.forEach((m, idx) => {
+      const w = setsCount * (idx === 0 ? 1.0 : 0.5);
+      weights[m] = (weights[m] || 0) + w;
+      totalWeight += w;
+    });
+  });
+
+  const breakdown = {};
+  if (totalWeight > 0 && totalCalories > 0) {
+    Object.entries(weights).forEach(([m, w]) => {
+      breakdown[m] = Math.round((w / totalWeight) * totalCalories);
+    });
+  }
+  return breakdown;
+}
+window.computeWorkoutMuscleCalories = computeWorkoutMuscleCalories;
+
 function renderMuscleFocus(range){
   range = range || document.getElementById('muscleRange').value;
   const container = document.getElementById('muscleList');
@@ -360,30 +422,66 @@ function renderMuscleFocus(range){
 
   const now = new Date();
   const cutoff = new Date(now);
-  if(range === 'week') cutoff.setDate(now.getDate() - 7);
-  else cutoff.setDate(now.getDate() - 30);
-
-  const relevant = log.filter(l => new Date(l.date) >= cutoff);
+  cutoff.setHours(0, 0, 0, 0);
+  if(range === 'week') cutoff.setDate(cutoff.getDate() - 7);
+  else cutoff.setDate(cutoff.getDate() - 30);
 
   const grouped = {};
-  MUSCLE_ORDER.forEach(m => grouped[m] = { calories:0, lastDate:null });
+  MUSCLE_ORDER.forEach(m => grouped[m] = { calories: 0, lastDate: null });
 
-  relevant.forEach(l=>{
-    const m = MUSCLE_ORDER.includes(l.muscle) ? l.muscle : 'Legs';
-    grouped[m].calories += l.calories;
-    if(!grouped[m].lastDate || l.date > grouped[m].lastDate) grouped[m].lastDate = l.date;
+  // Build from real persisted Workout History first
+  const history = typeof Storage !== 'undefined' && Storage.getWorkoutHistory ? Storage.getWorkoutHistory() : [];
+  const seenIds = new Set();
+
+  history.forEach(h => {
+    if (!h || h.name === '10 min Cardio') return;
+    if (new Date(h.date) < cutoff) return;
+    seenIds.add('legacy-' + h.id);
+
+    const breakdown = (h.muscleCalories && Object.keys(h.muscleCalories).length > 0)
+      ? h.muscleCalories
+      : computeWorkoutMuscleCalories(h.exercises || [], h.estCalories || 0);
+
+    Object.entries(breakdown).forEach(([m, cal]) => {
+      if (!grouped[m] || !cal) return;
+      grouped[m].calories += cal;
+      if (!grouped[m].lastDate || h.date > grouped[m].lastDate) grouped[m].lastDate = h.date;
+    });
+  });
+
+  // Also include any manually logged entries in `log` that aren't duplicates of history
+  log.forEach(l => {
+    if (!l || seenIds.has(l.id) || l.name === '10 min Cardio') return;
+    if (new Date(l.date) < cutoff) return;
+
+    if (l.muscleCalories && Object.keys(l.muscleCalories).length > 0) {
+      Object.entries(l.muscleCalories).forEach(([m, cal]) => {
+        if (!grouped[m] || !cal) return;
+        grouped[m].calories += cal;
+        if (!grouped[m].lastDate || l.date > grouped[m].lastDate) grouped[m].lastDate = l.date;
+      });
+    } else {
+      const detected = mapTextToMuscleGroups(l.muscle || l.name);
+      const targetGroup = detected[0];
+      if (targetGroup && grouped[targetGroup]) {
+        grouped[targetGroup].calories += (Number(l.calories) || 0);
+        if (!grouped[targetGroup].lastDate || l.date > grouped[targetGroup].lastDate) {
+          grouped[targetGroup].lastDate = l.date;
+        }
+      }
+    }
   });
 
   const maxCal = Math.max(1, ...Object.values(grouped).map(g=>g.calories));
 
   MUSCLE_ORDER.forEach(m=>{
     const g = grouped[m];
-    const pct = Math.round((g.calories / maxCal) * 100);
+    const pct = g.calories > 0 ? Math.round((g.calories / maxCal) * 100) : 0;
     const row = document.createElement('div');
     row.className = 'muscle-row';
     row.innerHTML = `
       <span class="muscle-name"><i></i>${m}</span>
-      <div class="muscle-bar-track"><div class="muscle-bar-fill" style="width:${g.calories ? Math.max(pct,6) : 0}%"></div></div>
+      <div class="muscle-bar-track"><div class="muscle-bar-fill" style="width:${g.calories > 0 ? Math.max(pct, 6) : 0}%"></div></div>
       <div class="muscle-meta">
         <strong>${g.calories} kcal</strong>
         <span>${g.lastDate ? fmtDate(g.lastDate) : '—'}</span>
@@ -396,12 +494,17 @@ function renderMuscleFocus(range){
   document.querySelectorAll('.m-part').forEach(part=>{
     const m = part.dataset.muscle;
     const g = grouped[m];
-    if(!g){ part.style.opacity = 0.35; return; }
-    const pct = g.calories ? Math.max(Math.round((g.calories / maxCal) * 100), 15) : 0;
+    if(!g || g.calories <= 0){
+      part.style.fill = 'rgba(122,117,145,.18)';
+      part.style.opacity = '';
+      part.dataset.calories = 0;
+      part.dataset.last = 'Not trained yet';
+      return;
+    }
+    const pct = Math.max(Math.round((g.calories / maxCal) * 100), 15);
     const intensity = pct / 100;
-    part.style.fill = pct === 0
-      ? 'rgba(122,117,145,.25)'
-      : `rgba(108,92,231,${0.25 + intensity * 0.65})`;
+    part.style.fill = `rgba(108,92,231,${0.30 + intensity * 0.65})`;
+    part.style.opacity = '';
     part.dataset.calories = g.calories;
     part.dataset.last = g.lastDate ? fmtDate(g.lastDate) : 'Not trained yet';
   });
@@ -700,104 +803,54 @@ function renderCoachInsights(){
 /* ---------------- My Workout Plans (horizontal cards) ---------------- */
 
 const WORKOUT_PLANS_LIBRARY = [
-  { id:'wp1', name:'Push Day',   icon:'bi-arrow-up-circle-fill',   exercises:6, duration:50, difficulty:'Intermediate', muscle:'Chest' },
-  { id:'wp2', name:'Pull Day',   icon:'bi-arrow-down-circle-fill', exercises:6, duration:45, difficulty:'Intermediate', muscle:'Back'  },
-  { id:'wp3', name:'Leg Day',    icon:'bi-lightning-charge-fill',  exercises:7, duration:55, difficulty:'Advanced',     muscle:'Legs'  },
-  { id:'wp4', name:'Chest Day',  icon:'bi-heart-pulse-fill',       exercises:5, duration:40, difficulty:'Beginner',     muscle:'Chest' },
-  { id:'wp5', name:'Upper Body', icon:'bi-person-arms-up',         exercises:8, duration:60, difficulty:'Intermediate', muscle:'Arms'  },
+  { id:'wp1', name:'Push Day',   icon:'bi-arrow-up-circle-fill',   exercises:6, duration:50, difficulty:'Intermediate', muscle:'Chest',     categories:['Chest', 'Shoulders', 'Triceps'] },
+  { id:'wp2', name:'Pull Day',   icon:'bi-arrow-down-circle-fill', exercises:6, duration:45, difficulty:'Intermediate', muscle:'Back',      categories:['Back', 'Biceps'] },
+  { id:'wp3', name:'Leg Day',    icon:'bi-lightning-charge-fill',  exercises:7, duration:55, difficulty:'Advanced',     muscle:'Legs',      categories:['Legs', 'Glutes'] },
+  { id:'wp4', name:'Chest Day',  icon:'bi-heart-pulse-fill',       exercises:5, duration:40, difficulty:'Beginner',     muscle:'Chest',     categories:['Chest'] },
+  { id:'wp5', name:'Upper Body', icon:'bi-person-arms-up',         exercises:8, duration:60, difficulty:'Intermediate', muscle:'Arms',      categories:['Chest', 'Back', 'Shoulders', 'Biceps', 'Triceps'] },
 ];
 
 let workoutPlansLibrary = WORKOUT_PLANS_LIBRARY.map(p => ({ ...p }));
+
+function buildPresetExercises(categories = [], count = 6) {
+  const pool = window.EXERCISES || [];
+  if (!pool.length) return [];
+  const chosen = [];
+  const usedIds = new Set();
+
+  // Round-robin across requested categories so multi-muscle plans are balanced
+  let round = 0;
+  while (chosen.length < count && round < 20) {
+    let addedInRound = false;
+    for (const cat of categories) {
+      if (chosen.length >= count) break;
+      const matches = pool.filter(ex => (ex.category || '').toLowerCase() === cat.toLowerCase() && !usedIds.has(ex.id));
+      if (matches.length > 0) {
+        const ex = matches[0];
+        usedIds.add(ex.id);
+        chosen.push({
+          exerciseId: ex.id,
+          name: ex.name,
+          category: ex.category,
+          primaryMuscle: ex.primaryMuscle || ex.category,
+          equipment: ex.equipment,
+          icon: ex.icon || 'bi-lightning-charge-fill',
+          sets: Array.from({ length: ex.sets || 3 }, () => ({ reps: 10, weight: 20, notes: '' }))
+        });
+        addedInRound = true;
+      }
+    }
+    if (!addedInRound) break;
+    round++;
+  }
+  return chosen;
+}
 
 function lastCompletedForMuscle(muscle){
   const entries = log.filter(l => (MUSCLE_ORDER.includes(l.muscle) ? l.muscle : 'Legs') === muscle);
   if(entries.length === 0) return null;
   return entries.reduce((max,e)=> e.date > max ? e.date : max, entries[0].date);
 }
-
-function renderWorkoutPlans(){
-  const container = document.getElementById('workoutPlansList');
-  if(!container) return;
-  container.innerHTML = '';
-
-  if(workoutPlansLibrary.length === 0){
-    container.innerHTML = '<div class="plan-empty">No workout plans yet.</div>';
-    return;
-  }
-
-  workoutPlansLibrary.forEach(p=>{
-    const last = lastCompletedForPlan(p);
-    const card = document.createElement('div');
-    card.className = 'wp-card';
-    card.innerHTML = `
-      <div class="wp-card-top">
-        <div class="wp-icon"><i class="bi ${p.icon}"></i></div>
-        <button class="wp-menu-btn" data-menu="${p.id}"><i class="bi bi-three-dots"></i></button>
-      </div>
-      <div>
-        <div class="wp-name">${p.name}</div>
-        <div class="wp-meta-row" style="margin-top:8px;">
-          <span class="wp-tag"><i class="bi bi-list-check"></i>${p.exercises} exercises</span>
-          <span class="wp-tag"><i class="bi bi-stopwatch"></i>${p.duration} min</span>
-          <span class="wp-tag diff-${p.difficulty}">${p.difficulty}</span>
-        </div>
-      </div>
-      <div class="wp-last">Last completed: <strong>${last ? fmtDate(last) : 'Never'}</strong></div>
-      <button class="wp-start-btn" data-start="${p.id}"><i class="bi bi-play-fill"></i>Start</button>
-    `;
-    container.appendChild(card);
-  });
-}
-
-document.getElementById('workoutPlansList').addEventListener('click', (e)=>{
-  const startBtn = e.target.closest('[data-start]');
-  const menuBtn = e.target.closest('[data-menu]');
-  const viewExBtn = e.target.closest('[data-view-ex]');
-  const removeBtn = e.target.closest('[data-remove]');
-
-  if(!viewExBtn && !removeBtn) document.querySelectorAll('.wp-menu').forEach(m=> m.remove());
-
-  if(startBtn){
-    const p = workoutPlansLibrary.find(x => x.id === startBtn.dataset.start);
-    if(!p) return;
-    startWorkoutFromPlan(p.id);
-    return;
-  }
-
-  if(menuBtn){
-    const menu = document.createElement('div');
-    menu.className = 'wp-menu';
-    menu.innerHTML = `
-      <button data-view-ex="${menuBtn.dataset.menu}"><i class="bi bi-eye"></i> View Exercises</button>
-      <button class="danger" data-remove="${menuBtn.dataset.menu}"><i class="bi bi-trash3"></i> Remove Plan</button>
-    `;
-    menuBtn.closest('.wp-card').appendChild(menu);
-    return;
-  }
-
-  if(viewExBtn){
-    const p = workoutPlansLibrary.find(x => x.id === viewExBtn.dataset.viewEx);
-    if(p){
-      if(window.ExerciseLibrary) {
-        window.ExerciseLibrary.init();
-        window.ExerciseLibrary.selectedMuscle = p.muscle;
-        const muscleSelect = document.getElementById('filterMuscle');
-        if (muscleSelect) muscleSelect.value = p.muscle;
-        window.ExerciseLibrary.renderGrid();
-      }
-      document.getElementById('exerciseBrowserModal').classList.remove('hidden');
-    }
-    document.querySelectorAll('.wp-menu').forEach(m=> m.remove());
-  }
-  if(removeBtn){
-    workoutPlansLibrary = workoutPlansLibrary.filter(x => x.id !== removeBtn.dataset.remove);
-    try {
-      localStorage.setItem('fitness_workoutPlans', JSON.stringify(workoutPlansLibrary));
-    } catch(e){}
-    renderWorkoutPlans();
-    showToast('Plan removed');
-  }
-});
 
 document.addEventListener('click', (e)=>{
   if(!e.target.closest('.wp-menu') && !e.target.closest('.wp-menu-btn')){
@@ -1826,19 +1879,13 @@ document.getElementById('coachExportBtn').addEventListener('click', ()=>{
    WORKOUT MANAGEMENT SYSTEM (MODULAR BINDINGS)
 ============================================================ */
 
-// Connect dashboard plan clicks to new WorkoutBuilder
-document.getElementById('workoutPlansList').addEventListener('click', (e)=>{
-  const startBtn = e.target.closest('[data-start]');
-  if(startBtn){
-    WorkoutBuilder.loadWorkoutFromPlan(startBtn.dataset.start);
-  }
-});
-
-// Setup click delegation for plans menus (view, delete, etc.)
+// Connect dashboard plan card & Start button clicks to WorkoutBuilder
 document.getElementById('workoutPlansList').addEventListener('click', (e)=>{
   const menuBtn = e.target.closest('[data-menu]');
   const removeBtn = e.target.closest('[data-remove]');
   const viewExBtn = e.target.closest('[data-view-ex]');
+  const startBtn = e.target.closest('[data-start]');
+  const card = e.target.closest('.wp-card');
 
   if (menuBtn) {
     e.stopPropagation();
@@ -1846,25 +1893,22 @@ document.getElementById('workoutPlansList').addEventListener('click', (e)=>{
     const menu = document.createElement('div');
     menu.className = 'wp-menu';
     menu.innerHTML = `
-      <button data-view-ex="${menuBtn.dataset.menu}"><i class="bi bi-eye"></i> View Exercises</button>
-      <button class="danger" data-remove="${menuBtn.dataset.menu}"><i class="bi bi-trash3"></i> Remove Plan</button>
+      <button type="button" data-view-ex="${menuBtn.dataset.menu}"><i class="bi bi-eye"></i> View Exercises</button>
+      <button type="button" class="danger" data-remove="${menuBtn.dataset.menu}"><i class="bi bi-trash3"></i> Remove Plan</button>
     `;
-    menuBtn.closest('.wp-card').appendChild(menu);
+    card.appendChild(menu);
+    return;
   }
 
   if (viewExBtn) {
-    const plans = Storage.getWorkoutPlans();
-    let p = plans.find(x => x.id === viewExBtn.dataset.viewEx);
-    if (!p && window.workoutPlansLibrary) {
-      p = window.workoutPlansLibrary.find(x => x.id === viewExBtn.dataset.viewEx);
-    }
-    if (p) {
-      WorkoutBuilder.loadWorkoutFromPlan(p.id);
-    }
+    e.stopPropagation();
+    WorkoutBuilder.loadWorkoutFromPlan(viewExBtn.dataset.viewEx);
     document.querySelectorAll('.wp-menu').forEach(m => m.remove());
+    return;
   }
 
   if (removeBtn) {
+    e.stopPropagation();
     let plans = Storage.getWorkoutPlans();
     plans = plans.filter(x => x.id !== removeBtn.dataset.remove);
     Storage.saveWorkoutPlans(plans);
@@ -1873,6 +1917,18 @@ document.getElementById('workoutPlansList').addEventListener('click', (e)=>{
     }
     renderWorkoutPlans();
     UI.showToast("Plan removed");
+    return;
+  }
+
+  if (e.target.closest('.wp-menu')) return;
+
+  if (startBtn) {
+    WorkoutBuilder.loadWorkoutFromPlan(startBtn.dataset.start);
+    return;
+  }
+
+  if (card && card.dataset.planId) {
+    WorkoutBuilder.loadWorkoutFromPlan(card.dataset.planId);
   }
 });
 
@@ -1887,24 +1943,23 @@ document.addEventListener('click', (e)=>{
 function renderWorkoutHistoryModal() {
   const container = document.getElementById('workoutHistoryList');
   if (!container) return;
-  const history = Storage.getWorkoutHistory();
+  const rawHistory = Storage.getWorkoutHistory();
+  const history = (rawHistory || []).filter(h => h && h.name !== '10 min Cardio');
   if (history.length === 0) {
     container.innerHTML = '<div class="wh-empty">No completed workouts yet. Finish a workout to see it here.</div>';
     return;
   }
   const items = history.slice().reverse();
   container.innerHTML = items.map(h => `
-    <div class="wh-card" data-history="${h.id}" style="cursor:pointer; margin-bottom:12px; background:rgba(255,255,255,0.02); border:1px solid rgba(255,255,255,0.06); border-radius:12px; padding:12px; display:flex; justify-content:space-between; align-items:center;">
-      <div class="d-flex gap-3 align-items-center">
-        <div style="font-size:24px; color:var(--purple);"><i class="bi bi-clipboard2-pulse-fill"></i></div>
-        <div>
-          <strong style="display:block;">${h.name}</strong>
-          <span style="font-size:12px; color:var(--muted);">${fmtDate(h.date)}</span>
-        </div>
+    <div class="wh-card" data-history="${h.id}">
+      <div class="wh-card-icon"><i class="bi bi-clipboard2-pulse-fill"></i></div>
+      <div class="wh-card-info">
+        <strong>${h.name}</strong>
+        <span>${fmtDate(h.date)}</span>
       </div>
-      <div style="text-align:right; font-size:13px; color:var(--muted);">
-        <div>Duration: <strong>${h.durationMin} min</strong></div>
-        <div>Exercises: <strong>${h.exercises.length}</strong></div>
+      <div class="wh-card-stats">
+        <div><span>Duration</span><strong>${h.durationMin} min</strong></div>
+        <div><span>Exercises</span><strong>${(h.exercises || []).length}</strong></div>
       </div>
     </div>
   `).join('');
@@ -1915,16 +1970,17 @@ function renderWorkoutHistoryModal() {
       const h = history.find(x => x.id === card.dataset.history);
       if (!h) return;
       document.getElementById('historyDetailName').textContent = `${h.name} — ${fmtDate(h.date)}`;
-      document.getElementById('historyDetailBody').innerHTML = h.exercises.map(ex => `
-        <div class="hd-exercise" style="border-bottom:1px solid rgba(255,255,255,0.04); padding:10px 0;">
-          <strong style="display:block; margin-bottom:4px;">${ex.name}</strong>
-          ${ex.sets.map((s, i) => `<div class="hd-set-row" style="font-size:13px; color:var(--muted); display:flex; justify-content:space-between;"><span>Set ${i + 1}</span><span>${s.weight || 0} kg × ${s.reps || 0} reps</span></div>`).join('') || '<div class="hd-set-row"><span>No sets logged</span></div>'}
+      document.getElementById('historyDetailBody').innerHTML = (h.exercises || []).map(ex => `
+        <div class="hd-exercise">
+          <strong>${ex.name}</strong>
+          ${(ex.sets || []).map((s, i) => `<div class="hd-set-row"><span>Set ${i + 1}</span><span>${s.weight || 0} kg × ${s.reps || 0} reps</span></div>`).join('') || '<div class="hd-set-row"><span>No sets logged</span></div>'}
         </div>
       `).join('') + `<div class="progress-suggestion" style="margin-top:14px;"><span class="ico">📊</span><span>${h.totalSets || 0} total sets · ${h.totalReps || 0} total reps · ~${h.estCalories || 0} kcal</span></div>`;
       UI.openModal('historyDetailModal');
     });
   });
 }
+window.renderWorkoutHistoryModal = renderWorkoutHistoryModal;
 
 document.getElementById('historyCloseBtn').addEventListener('click', () => UI.closeModal('workoutHistoryModal'));
 document.getElementById('historyDetailCloseBtn').addEventListener('click', () => UI.closeModal('historyDetailModal'));
@@ -1944,29 +2000,17 @@ function lastCompletedForPlan(p) {
   return null;
 }
 
-// Hook legacy renderWorkoutPlans override to pull from new storage
-const originalRenderWorkoutPlans = renderWorkoutPlans;
-renderWorkoutPlans = function() {
+function renderWorkoutPlans() {
   const container = document.getElementById('workoutPlansList');
   if(!container) return;
-  
+
   const customPlans = Storage.getWorkoutPlans();
   const allPlans = WORKOUT_PLANS_LIBRARY.map(p => {
-    // Populate built-in plans with exercise lists from our 200 exercises if matched
-    const builtinExercises = {
-      wp1: ['ch001', 'ch004', 'sh001', 'sh005', 'tr002'],
-      wp2: ['ba001', 'ba003', 'ba008', 'bi001', 'bi004'],
-      wp3: ['le001', 'le003', 'le006', 'le010', 'le014'],
-      wp4: ['ch001', 'ch004', 'ch007', 'ch014', 'ch003'],
-      wp5: ['ch001', 'ba003', 'sh001', 'bi001', 'tr002', 'le001'],
-    }[p.id] || [];
-    
+    const exerciseList = buildPresetExercises(p.categories || [p.muscle], p.exercises || 6);
     return {
       ...p,
-      exerciseList: builtinExercises.map(eid => {
-        const ex = window.EXERCISES.find(e => e.id === eid);
-        return ex ? { exerciseId: ex.id, name: ex.name, category: ex.category, equipment: ex.equipment, icon: ex.icon } : null;
-      }).filter(Boolean)
+      exercises: exerciseList.length || p.exercises,
+      exerciseList
     };
   }).concat(customPlans);
 
@@ -1974,26 +2018,27 @@ renderWorkoutPlans = function() {
 
   container.innerHTML = allPlans.map(p => {
     const last = lastCompletedForPlan(p);
+    const exCount = (p.exerciseList && p.exerciseList.length) || p.exercises || 0;
     return `
-      <div class="wp-card">
+      <div class="wp-card" data-plan-id="${p.id}" style="cursor:pointer;">
         <div class="wp-card-top">
           <div class="wp-icon"><i class="bi ${p.icon}"></i></div>
-          <button class="wp-menu-btn" data-menu="${p.id}"><i class="bi bi-three-dots"></i></button>
+          <button type="button" class="wp-menu-btn" data-menu="${p.id}" aria-label="Plan options"><i class="bi bi-three-dots"></i></button>
         </div>
         <div>
           <div class="wp-name">${p.name}</div>
           <div class="wp-meta-row" style="margin-top:8px;">
-            <span class="wp-tag"><i class="bi bi-list-check"></i>${p.exercises} exercises</span>
+            <span class="wp-tag"><i class="bi bi-list-check"></i>${exCount} exercises</span>
             <span class="wp-tag"><i class="bi bi-stopwatch"></i>${p.duration} min</span>
             <span class="wp-tag diff-${p.difficulty}">${p.difficulty}</span>
           </div>
         </div>
         <div class="wp-last">Last completed: <strong>${last ? fmtDate(last) : 'Never'}</strong></div>
-        <button class="wp-start-btn" data-start="${p.id}"><i class="bi bi-play-fill"></i>Start</button>
+        <button type="button" class="wp-start-btn" data-start="${p.id}"><i class="bi bi-play-fill"></i>Start</button>
       </div>
     `;
   }).join('');
-};
+}
 
 // Initialize everything on load
 init();
@@ -2002,4 +2047,13 @@ renderWorkoutPlans();
 
 document.addEventListener("DOMContentLoaded", () => {
   syncFitnessToCentralStore();
+  const params = new URLSearchParams(window.location.search);
+  const view = params.get("view");
+  const action = params.get("action");
+  if (view === "history") {
+    renderWorkoutHistoryModal();
+    document.getElementById("workoutHistoryModal")?.classList.remove("hidden");
+  } else if (action === "new-workout") {
+    WorkoutBuilder.startNewSession("New Workout");
+  }
 });

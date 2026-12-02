@@ -79,50 +79,20 @@ function timeAgo(d){
    ============================================================ */
 function seedIfEmpty(){
   if(!localStorage.getItem(LS_KEYS.PLANS)){
-    const now = Date.now();
-    const plans = [
-      {
-        id: uid('plan'),
-        name: 'Daily Essentials',
-        category: 'Study',
-        duration: 'Daily',
-        goal: 'Stay Consistent',
-        totalTasks: 4,
-        completedTasks: 0,
-        status: 'active',
-        favorite: false,
-        archived: false,
-        createdAt: now,
-        modifiedAt: now,
-        items: [
-          { id: uid('item'), name: 'Complete daily protein goal', detail: 'Nutrition Target', time: 'Today', completed: false },
-          { id: uid('item'), name: 'Hit daily water intake', detail: 'Hydration Goal', time: 'Today', completed: false },
-          { id: uid('item'), name: "Log today's workout", detail: 'Fitness Hub', time: 'Today', completed: false },
-          { id: uid('item'), name: 'Write daily journal reflection', detail: 'Journal', time: 'Evening', completed: false }
-        ]
-      }
-    ];
-    lsSet(LS_KEYS.PLANS, plans);
+    lsSet(LS_KEYS.PLANS, []);
   }
 
   if(!localStorage.getItem(LS_KEYS.NOTIFS)){
-    const now = Date.now();
-    const notifs = [
-      { id: uid('ntf'), type:'study', title:'Study Reminder', desc:'Revise Chapter 4 before 6 PM', time: now - 1800000, read:false },
-      { id: uid('ntf'), type:'workout', title:'Workout Time', desc:'Leg day scheduled at 5:00 PM', time: now - 3600000, read:false },
-      { id: uid('ntf'), type:'meal', title:'Meal Logged', desc:'Breakfast logged successfully', time: now - 5400000, read:true },
-      { id: uid('ntf'), type:'deadline', title:'Deadline Approaching', desc:'Assignment due tomorrow', time: now - 9000000, read:false }
-    ];
-    lsSet(LS_KEYS.NOTIFS, notifs);
+    lsSet(LS_KEYS.NOTIFS, []);
   }
 
   if(!localStorage.getItem(LS_KEYS.STATS)){
     lsSet(LS_KEYS.STATS, {
-      plansCreated: 3,
+      plansCreated: 0,
       plansCompleted: 0,
-      tasksCompleted: 4,
-      currentStreak: 5,
-      weekly: [40, 55, 35, 70, 65, 80, 60]
+      tasksCompleted: 0,
+      currentStreak: 0,
+      weekly: [0, 0, 0, 0, 0, 0, 0]
     });
   }
 
@@ -598,7 +568,21 @@ function showToast(message, type='success'){
 /* ============================================================
    PLANS — CRUD
    ============================================================ */
-function getPlans(){ return lsGet(LS_KEYS.PLANS, []); }
+const LEGACY_DUMMY_PLAN_NAMES = new Set([
+  'dbms preparation plan',
+  'upper body focus',
+  'high protein plan'
+]);
+
+function getPlans(){
+  const plans = lsGet(LS_KEYS.PLANS, []);
+  if (!Array.isArray(plans)) return [];
+  const filtered = plans.filter(p => !LEGACY_DUMMY_PLAN_NAMES.has(String(p?.name || '').trim().toLowerCase()));
+  if (filtered.length !== plans.length) {
+    lsSet(LS_KEYS.PLANS, filtered);
+  }
+  return filtered;
+}
 function savePlans(plans){ lsSet(LS_KEYS.PLANS, plans); }
 
 function createPlan(name, category){
@@ -699,7 +683,18 @@ function renderPlans(){
   grid.innerHTML = '';
 
   if(plans.length === 0){
-    grid.innerHTML = `<div class="plan-empty"><i class="bi bi-inbox" style="font-size:28px;"></i><p class="mt-2 mb-0">No plans yet. Create your first plan!</p></div>`;
+    grid.innerHTML = `
+      <div class="plan-empty" style="grid-column: 1 / -1; text-align: center; padding: 36px 20px;">
+        <i class="bi bi-calendar2-plus" style="font-size: 32px; color: var(--purple);"></i>
+        <p class="mt-2 mb-3" style="font-weight: 600;">No plans yet. Create your first plan to start tracking!</p>
+        <button type="button" class="btn-create-plan" id="emptyCreatePlanBtn">
+          <i class="bi bi-plus-lg"></i> Create Plan
+        </button>
+      </div>
+    `;
+    document.getElementById('emptyCreatePlanBtn')?.addEventListener('click', () => {
+      document.getElementById('createPlanBtn')?.click();
+    });
     return;
   }
 

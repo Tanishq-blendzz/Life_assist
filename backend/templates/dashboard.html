@@ -323,44 +323,10 @@
         <div class="panel workout-panel">
           <div class="panel-header">
             <h2 class="panel-title"><i class="bi bi-clock-history"></i> Recent Workout</h2>
-            <a href="/fitness" class="btn-link text-decoration-none">View All</a>
+            <a href="/fitness?view=history" class="btn-link text-decoration-none">View All</a>
           </div>
-          <ul class="workout-list">
-            <li class="workout-item">
-              <div class="workout-thumb" style="background-image:url('https://images.unsplash.com/photo-1571019613454-1cb2f99b2d8b?w=100&h=100&fit=crop')"></div>
-              <div class="workout-info">
-                <div class="workout-name">Bench Press</div>
-                <div class="workout-meta">40 kg × 8 reps × 3 sets</div>
-              </div>
-              <div class="workout-delta">
-                <span class="delta-value text-green">+2.5 kg</span>
-                <span class="delta-label">from last week</span>
-              </div>
-            </li>
-            <li class="workout-item">
-              <div class="workout-thumb" style="background-image:url('https://images.unsplash.com/photo-1583454110551-21f2fa2afe61?w=100&h=100&fit=crop')"></div>
-              <div class="workout-info">
-                <div class="workout-name">Dumbbell Curl</div>
-                <div class="workout-meta">12.5 kg × 12 reps × 3 sets</div>
-              </div>
-              <div class="workout-delta">
-                <span class="delta-value text-green">+1 rep</span>
-                <span class="delta-label">from last week</span>
-              </div>
-            </li>
-            <li class="workout-item">
-              <div class="workout-thumb" style="background-image:url('https://images.unsplash.com/photo-1598971639058-fab3c3109a00?w=100&h=100&fit=crop')"></div>
-              <div class="workout-info">
-                <div class="workout-name">Push Ups</div>
-                <div class="workout-meta">3 sets to failure</div>
-              </div>
-              <div class="workout-delta">
-                <span class="delta-value text-green">+5 reps</span>
-                <span class="delta-label">from last week</span>
-              </div>
-            </li>
-          </ul>
-          <button class="btn-outline-full" id="logWorkoutBtn">
+          <ul class="workout-list" id="dashboardWorkoutList"></ul>
+          <button type="button" class="btn-outline-full" id="logWorkoutBtn">
             <i class="bi bi-plus-lg"></i> Log Workout
           </button>
         </div>
@@ -372,15 +338,15 @@
             <a href="/journal" class="btn-link text-decoration-none">View All</a>
           </div>
           <div class="journal-meta-row">
-            <span class="journal-date">16 May 2026, 10:30 PM</span>
-            <span class="mood-badge">😊 Happy</span>
+            <span class="journal-date" id="dashboardJournalDate">No entries yet</span>
+            <span class="mood-badge d-none" id="dashboardJournalMood"></span>
           </div>
           <p class="journal-preview" id="journalPreview">
-            Today was a productive day. Completed DBMS revision and had a great chest workout. Felt energetic and motivated. Need to improve consistency in waking up early.
+            No journal entries yet. Take a moment to write your first reflection.
           </p>
           <div class="journal-actions">
-            <button class="btn-outline-half" id="writeJournalBtn"><i class="bi bi-pencil"></i> Write Journal</button>
-            <button class="btn-outline-half" id="aiSummaryBtn"><i class="bi bi-stars"></i> AI Summary</button>
+            <button type="button" class="btn-outline-half" id="writeJournalBtn"><i class="bi bi-pencil"></i> Write Journal</button>
+            <button type="button" class="btn-outline-half" id="aiSummaryBtn"><i class="bi bi-stars"></i> AI Summary</button>
           </div>
         </div>
 
@@ -391,15 +357,15 @@
             <a href="/nutrition" class="btn-link text-decoration-none">View All</a>
           </div>
           <div class="recipe-image-wrap">
-            <img src="https://images.unsplash.com/photo-1598515214211-89d3c73ae83b?w=400&h=260&fit=crop" alt="High Protein Chicken Bowl" class="recipe-image" />
+            <img id="dashboardRecipeImg" src="https://images.unsplash.com/photo-1598515214211-89d3c73ae83b?w=400&h=260&fit=crop" alt="High Protein Chicken Bowl" class="recipe-image" />
           </div>
-          <div class="recipe-name">High Protein Chicken Bowl</div>
-          <div class="recipe-stats">
+          <div class="recipe-name" id="dashboardRecipeName">High Protein Chicken Bowl</div>
+          <div class="recipe-stats" id="dashboardRecipeStats">
             <span><i class="bi bi-fire"></i> 520 kcal</span>
             <span><i class="bi bi-egg-fried"></i> 42g Protein</span>
             <span><i class="bi bi-clock"></i> 20 mins</span>
           </div>
-          <button class="btn-solid-full" id="viewRecipeBtn">View Recipe</button>
+          <button type="button" class="btn-solid-full" id="viewRecipeBtn">View Recipe</button>
         </div>
 
         <!-- Motivation Card -->
