@@ -55,6 +55,12 @@ def map_gemini_error(err: Exception) -> GeminiServiceError:
             status_code=400,
             friendly_message="Invalid request sent to the AI service. Please check your message parameters."
         )
+    if "503" in err_str or status_code == 503 or "UNAVAILABLE" in err_str:
+        return GeminiServiceError(
+            message=err_str,
+            status_code=503,
+            friendly_message="The AI model is currently experiencing high demand. Please try again in a few moments."
+        )
     if "ConnectError" in err_str or "getaddrinfo" in err_str:
         return GeminiServiceError(
             message=err_str,
@@ -72,9 +78,32 @@ def map_gemini_error(err: Exception) -> GeminiServiceError:
 # Configuration
 # ---------------------------------------------------------
 
-MODEL_NAME = os.getenv("GEMINI_MODEL", "gemini-3.1-flash-lite")
+MODEL_NAME = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
+FALLBACK_MODELS = ["gemini-3.5-flash-lite", "gemini-3.5-flash", "gemini-flash-latest"]
 
 _client = None
+
+
+def _candidate_models() -> list[str]:
+    """Returns primary model followed by unique fallback models."""
+    models = [MODEL_NAME]
+    for m in FALLBACK_MODELS:
+        if m not in models:
+            models.append(m)
+    return models
+
+
+def _is_retryable_model_error(err: Exception) -> bool:
+    """Returns True when a model is temporarily unavailable (503) or missing (404)."""
+    err_str = str(err)
+    status_code = getattr(err, "code", None)
+    return (
+        status_code in (404, 503)
+        or "503" in err_str
+        or "UNAVAILABLE" in err_str
+        or "404" in err_str
+        or "NOT_FOUND" in err_str
+    )
 
 
 # ---------------------------------------------------------
@@ -107,36 +136,47 @@ def get_client() -> genai.Client:
 # Chat Function
 # ---------------------------------------------------------
 
+def _generate_with_fallback(user_message: str, config: types.GenerateContentConfig) -> str:
+    """Calls Gemini generate_content, falling back across candidate models on 503/404."""
+    client = get_client()
+    last_error = None
+
+    for model_name in _candidate_models():
+        try:
+            response = client.models.generate_content(
+                model=model_name,
+                contents=user_message,
+                config=config,
+            )
+
+            if not response:
+                raise RuntimeError("Gemini returned no response.")
+            if not response.text:
+                raise RuntimeError("Gemini returned an empty response.")
+
+            return response.text.strip()
+        except Exception as e:
+            last_error = e
+            if _is_retryable_model_error(e):
+                logger.warning(f"Model '{model_name}' unavailable ({e}); trying fallback model.")
+                continue
+            logger.exception("Gemini API Error")
+            raise map_gemini_error(e)
+
+    logger.exception("Gemini API Error (all fallback models failed)", exc_info=last_error)
+    raise map_gemini_error(last_error)
+
+
 def generate_response(system_prompt: str, user_message: str) -> str:
     """
     Sends a prompt to Gemini and returns the generated response.
     """
-
-    client = get_client()
-
-    try:
-
-        response = client.models.generate_content(
-            model=MODEL_NAME,
-            contents=user_message,
-            config=types.GenerateContentConfig(
-                system_instruction=system_prompt,
-                temperature=0.7,
-                max_output_tokens=1024,
-            ),
-        )
-
-        if not response:
-            raise RuntimeError("Gemini returned no response.")
-
-        if not response.text:
-            raise RuntimeError("Gemini returned an empty response.")
-
-        return response.text.strip()
-
-    except Exception as e:
-        logger.exception("Gemini API Error")
-        raise map_gemini_error(e)
+    config = types.GenerateContentConfig(
+        system_instruction=system_prompt,
+        temperature=0.7,
+        max_output_tokens=1024,
+    )
+    return _generate_with_fallback(user_message, config)
 
 
 def generate_response_stream(system_prompt: str, user_message: str):
@@ -144,51 +184,50 @@ def generate_response_stream(system_prompt: str, user_message: str):
     Streams response chunks from Gemini.
     """
     client = get_client()
+    config = types.GenerateContentConfig(
+        system_instruction=system_prompt,
+        temperature=0.7,
+        max_output_tokens=1024,
+    )
+    last_error = None
 
-    try:
-        response_stream = client.models.generate_content_stream(
-            model=MODEL_NAME,
-            contents=user_message,
-            config=types.GenerateContentConfig(
-                system_instruction=system_prompt,
-                temperature=0.7,
-                max_output_tokens=1024,
-            ),
-        )
+    for model_name in _candidate_models():
+        yielded = False
+        try:
+            response_stream = client.models.generate_content_stream(
+                model=model_name,
+                contents=user_message,
+                config=config,
+            )
 
-        for chunk in response_stream:
-            if chunk.text:
-                yield chunk.text
+            for chunk in response_stream:
+                if chunk.text:
+                    yielded = True
+                    yield chunk.text
+            return
+        except Exception as e:
+            last_error = e
+            if not yielded and _is_retryable_model_error(e):
+                logger.warning(f"Stream model '{model_name}' unavailable ({e}); trying fallback model.")
+                continue
+            mapped = map_gemini_error(e)
+            logger.exception("Gemini Streaming Error")
+            yield f"\n[{mapped.friendly_message}]"
+            return
 
-    except Exception as e:
-        mapped = map_gemini_error(e)
-        logger.exception("Gemini Streaming Error")
-        yield f"\n[{mapped.friendly_message}]"
+    mapped = map_gemini_error(last_error)
+    logger.exception("Gemini Streaming Error (all fallback models failed)", exc_info=last_error)
+    yield f"\n[{mapped.friendly_message}]"
 
 
 def generate_json_response(system_prompt: str, user_message: str) -> str:
     """
     Requests JSON response format from Gemini.
     """
-    client = get_client()
-
-    try:
-        response = client.models.generate_content(
-            model=MODEL_NAME,
-            contents=user_message,
-            config=types.GenerateContentConfig(
-                system_instruction=system_prompt,
-                temperature=0.2,
-                response_mime_type="application/json",
-                max_output_tokens=1024,
-            ),
-        )
-
-        if not response or not response.text:
-            raise RuntimeError("Gemini returned an empty JSON response.")
-
-        return response.text.strip()
-
-    except Exception as e:
-        logger.exception("Gemini JSON Generation Error")
-        raise map_gemini_error(e)
+    config = types.GenerateContentConfig(
+        system_instruction=system_prompt,
+        temperature=0.2,
+        response_mime_type="application/json",
+        max_output_tokens=1024,
+    )
+    return _generate_with_fallback(user_message, config)

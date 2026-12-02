@@ -37,8 +37,31 @@ import { authService } from "./services/auth.js";
      Theme toggle
   --------------------------------------------------------- */
   const themeToggle = document.getElementById("themeToggle");
+  const LS_DARK_MODE = "lifeassist-dark-mode";
+
+  function applyTheme(isDark) {
+    document.body.classList.toggle("dark-mode", isDark);
+    if (!themeToggle) return;
+    const label = themeToggle.querySelector("span");
+    const icon = themeToggle.querySelector("i");
+    if (label) label.textContent = isDark ? "Dark Mode" : "Light Mode";
+    if (icon) {
+      icon.classList.toggle("bi-sun-fill", !isDark);
+      icon.classList.toggle("bi-moon-stars-fill", isDark);
+    }
+    themeToggle.setAttribute(
+      "aria-label",
+      isDark ? "Switch to light mode" : "Switch to dark mode"
+    );
+  }
+
+  applyTheme(localStorage.getItem(LS_DARK_MODE) === "true");
+
   if (themeToggle) {
     themeToggle.addEventListener("click", function () {
+      const isDark = !document.body.classList.contains("dark-mode");
+      localStorage.setItem(LS_DARK_MODE, isDark ? "true" : "false");
+      applyTheme(isDark);
       themeToggle.classList.add("is-pressed");
       window.setTimeout(function () {
         themeToggle.classList.remove("is-pressed");

@@ -1759,12 +1759,20 @@ document.addEventListener('DOMContentLoaded', () => {
 
     let liveInterval = null;
     let liveSeconds = 0;
+    let liveBaseSeconds = 0;
+    let liveStartedAt = null;
+    let liveMinutesAwarded = 0;
+    let liveLastProgressSecond = -1;
     let livePaused = false;
     let liveSubjectId = null;
 
     // Expose for testing/QA
     window.getLiveSeconds = () => liveSeconds;
-    window.setLiveSeconds = (s) => { liveSeconds = s; };
+    window.setLiveSeconds = (s) => {
+      liveSeconds = s;
+      liveBaseSeconds = s;
+      liveStartedAt = Date.now();
+    };
     window.updateLiveProgress = () => updateLiveProgress();
 
     const liveSessionBar = document.getElementById('liveSessionBar');
@@ -1780,6 +1788,49 @@ document.addEventListener('DOMContentLoaded', () => {
       return `${h}:${m}:${s}`;
     }
 
+    function stopLiveInterval() {
+      if (liveInterval) {
+        clearInterval(liveInterval);
+        liveInterval = null;
+      }
+    }
+
+    function awardLiveMinutes(deltaMins) {
+      if (deltaMins <= 0 || !liveSubjectId) return;
+      const currentSubject = subjects.find(s => s.id === liveSubjectId);
+      if (!currentSubject) return;
+      currentSubject.studiedMinutes = (currentSubject.studiedMinutes || 0) + deltaMins;
+      syncChaptersProgressToStudiedTime(liveSubjectId);
+      save(LS.subjects, subjects);
+      renderSubjects();
+      renderChapters();
+      updateDashboardStats();
+      syncStudyToCentralStore();
+      updateTotalStudyTimeLabel(deltaMins);
+    }
+
+    function tickLiveSession() {
+      if (livePaused || !liveStartedAt) return;
+      liveSeconds = liveBaseSeconds + Math.max(0, Math.floor((Date.now() - liveStartedAt) / 1000));
+      liveSessionTime.textContent = formatHMS(liveSeconds);
+
+      const wholeMinutes = Math.floor(liveSeconds / 60);
+      if (wholeMinutes > liveMinutesAwarded) {
+        const deltaMins = wholeMinutes - liveMinutesAwarded;
+        liveMinutesAwarded = wholeMinutes;
+        awardLiveMinutes(deltaMins);
+      } else if (liveSeconds > 0 && Math.floor(liveSeconds / 5) !== Math.floor(liveLastProgressSecond / 5)) {
+        updateLiveProgress();
+      }
+      liveLastProgressSecond = liveSeconds;
+    }
+
+    function startLiveInterval() {
+      stopLiveInterval();
+      liveStartedAt = Date.now();
+      liveInterval = setInterval(tickLiveSession, 1000);
+    }
+
     document.getElementById('confirmStartSessionBtn').addEventListener('click', () => {
       const select = document.getElementById('sessionSubjectSelect');
       if (!select || !select.value) {
@@ -1790,39 +1841,30 @@ document.addEventListener('DOMContentLoaded', () => {
       const subject = subjects.find(s => s.id === liveSubjectId);
       liveSubjectName.textContent = subject ? subject.name : 'Study';
       liveSeconds = 0;
+      liveBaseSeconds = 0;
+      liveMinutesAwarded = 0;
+      liveLastProgressSecond = -1;
       livePaused = false;
+      liveSessionTime.textContent = formatHMS(0);
       livePauseBtn.innerHTML = '<i class="bi bi-pause-fill"></i> Pause';
       liveSessionBar.classList.add('active');
-      clearInterval(liveInterval);
-      liveInterval = setInterval(() => {
-        if (!livePaused) {
-          liveSeconds++;
-          liveSessionTime.textContent = formatHMS(liveSeconds);
-
-          // Every 60 seconds, save 1 minute of progress to the subject
-          if (liveSeconds % 60 === 0) {
-            const currentSubject = subjects.find(s => s.id === liveSubjectId);
-            if (currentSubject) {
-              currentSubject.studiedMinutes = (currentSubject.studiedMinutes || 0) + 1;
-              syncChaptersProgressToStudiedTime(liveSubjectId);
-              save(LS.subjects, subjects);
-              renderSubjects();
-              renderChapters();
-              updateDashboardStats();
-              syncStudyToCentralStore();
-              updateTotalStudyTimeLabel(1);
-            }
-          } else if (liveSeconds % 5 === 0) {
-            updateLiveProgress();
-          }
-        }
-      }, 10);
+      startLiveInterval();
       showToast('Study Session', `Session started for ${subject ? subject.name : 'your subject'}.`);
     });
 
     if (livePauseBtn) {
       livePauseBtn.addEventListener('click', () => {
-        livePaused = !livePaused;
+        if (!liveSubjectId) return;
+        if (!livePaused) {
+          tickLiveSession();
+          liveBaseSeconds = liveSeconds;
+          liveStartedAt = null;
+          stopLiveInterval();
+          livePaused = true;
+        } else {
+          livePaused = false;
+          startLiveInterval();
+        }
         livePauseBtn.innerHTML = livePaused ? '<i class="bi bi-play-fill"></i> Resume' : '<i class="bi bi-pause-fill"></i> Pause';
       });
     }
@@ -1900,17 +1942,24 @@ document.addEventListener('DOMContentLoaded', () => {
 
     if (liveStopBtn) {
       liveStopBtn.addEventListener('click', () => {
-        clearInterval(liveInterval);
+        if (!livePaused && liveStartedAt) {
+          liveSeconds = liveBaseSeconds + Math.max(0, Math.floor((Date.now() - liveStartedAt) / 1000));
+        }
+        stopLiveInterval();
+        liveStartedAt = null;
         liveSessionBar.classList.remove('active');
         
         const subject = subjects.find(s => s.id === liveSubjectId);
         if (subject) {
+          const wholeMinutes = Math.floor(liveSeconds / 60);
+          const uncreditedWholeMins = Math.max(0, wholeMinutes - liveMinutesAwarded);
           const remainingSeconds = liveSeconds % 60;
-          let addedMins = Math.floor(liveSeconds / 60);
-          if (remainingSeconds >= 30) {
-            addedMins += 1;
-            subject.studiedMinutes = (subject.studiedMinutes || 0) + 1;
-            updateTotalStudyTimeLabel(1);
+          const roundingMin = remainingSeconds >= 30 ? 1 : 0;
+          const extraMinsToAdd = uncreditedWholeMins + roundingMin;
+          const addedMins = wholeMinutes + roundingMin;
+          if (extraMinsToAdd > 0) {
+            subject.studiedMinutes = (subject.studiedMinutes || 0) + extraMinsToAdd;
+            updateTotalStudyTimeLabel(extraMinsToAdd);
           }
           syncChaptersProgressToStudiedTime(liveSubjectId);
           save(LS.subjects, subjects);
@@ -1932,6 +1981,9 @@ document.addEventListener('DOMContentLoaded', () => {
         }
         showToast('Study Session', `Session saved — ${formatHMS(liveSeconds)} studied.`);
         liveSeconds = 0;
+        liveBaseSeconds = 0;
+        liveMinutesAwarded = 0;
+        liveLastProgressSecond = -1;
         liveSubjectId = null;
         updateDashboardStats();
         syncStudyToCentralStore();
@@ -1954,8 +2006,57 @@ document.addEventListener('DOMContentLoaded', () => {
     let focusTotalSeconds = focusDurationMin * 60;
     let focusRemaining = focusTotalSeconds;
     let focusInterval = null;
+    let focusTargetTimestamp = null;
+    let focusMinutesAwarded = 0;
     let focusRunning = false;
     let focusPaused = false;
+
+    function stopFocusInterval() {
+      if (focusInterval) {
+        clearInterval(focusInterval);
+        focusInterval = null;
+      }
+    }
+
+    function tickFocusSession() {
+      if (focusPaused || !focusTargetTimestamp) return;
+      focusRemaining = Math.max(0, Math.round((focusTargetTimestamp - Date.now()) / 1000));
+      updateFocusRing();
+      saveTimerState();
+
+      const elapsed = focusTotalSeconds - focusRemaining;
+      const wholeMinutes = Math.floor(elapsed / 60);
+      if (wholeMinutes > focusMinutesAwarded) {
+        const deltaMins = wholeMinutes - focusMinutesAwarded;
+        focusMinutesAwarded = wholeMinutes;
+        const focusSelect = document.getElementById('focusSubjectSelect');
+        const focusLinkedId = focusSelect ? focusSelect.value : '';
+        if (focusLinkedId) {
+          const subject = subjects.find(s => s.id === focusLinkedId);
+          if (subject) {
+            subject.studiedMinutes = (subject.studiedMinutes || 0) + deltaMins;
+            syncChaptersProgressToStudiedTime(focusLinkedId);
+            save(LS.subjects, subjects);
+            renderSubjects();
+            renderChapters();
+            updateDashboardStats();
+            syncStudyToCentralStore();
+            updateTotalStudyTimeLabel(deltaMins);
+          }
+        }
+      }
+
+      if (focusRemaining <= 0) {
+        finishFocusSession();
+      }
+    }
+
+    function startFocusInterval() {
+      stopFocusInterval();
+      focusTargetTimestamp = Date.now() + focusRemaining * 1000;
+      focusMinutesAwarded = Math.floor((focusTotalSeconds - focusRemaining) / 60);
+      focusInterval = setInterval(tickFocusSession, 1000);
+    }
 
     const LS_TIMER = 'lifeassist-pomodoro-timer-state';
 
@@ -2005,7 +2106,9 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     async function finishFocusSession() {
-      clearInterval(focusInterval);
+      stopFocusInterval();
+      focusTargetTimestamp = null;
+      focusMinutesAwarded = 0;
       focusRunning = false;
       focusPaused = false;
       focusPauseBtn.disabled = true;
@@ -2086,51 +2189,33 @@ document.addEventListener('DOMContentLoaded', () => {
       focusPauseBtn.disabled = false;
       focusPauseBtn.innerHTML = '<i class="bi bi-pause-fill"></i> Pause';
       focusStartBtn.innerHTML = '<i class="bi bi-play-fill"></i> Running...';
-      clearInterval(focusInterval);
-      focusInterval = setInterval(() => {
-        if (!focusPaused) {
-          if (focusRemaining > 0) {
-            focusRemaining--;
-            updateFocusRing();
-            saveTimerState();
-
-            // Check if we should update progress for the linked subject in real-time (every minute)
-            const elapsed = focusTotalSeconds - focusRemaining;
-            if (elapsed > 0 && elapsed % 60 === 0) {
-              const focusSelect = document.getElementById('focusSubjectSelect');
-              const focusLinkedId = focusSelect ? focusSelect.value : '';
-              if (focusLinkedId) {
-                const subject = subjects.find(s => s.id === focusLinkedId);
-                if (subject) {
-                  subject.studiedMinutes = (subject.studiedMinutes || 0) + 1;
-                  syncChaptersProgressToStudiedTime(focusLinkedId);
-                  save(LS.subjects, subjects);
-                  renderSubjects();
-                  renderChapters();
-                  updateDashboardStats();
-                  syncStudyToCentralStore();
-                  updateTotalStudyTimeLabel(1);
-                }
-              }
-            }
-          } else {
-            finishFocusSession();
-          }
-        }
-      }, 10);
+      startFocusInterval();
       saveTimerState();
     });
 
     focusPauseBtn.addEventListener('click', () => {
       if (!focusRunning) return;
-      focusPaused = !focusPaused;
+      if (!focusPaused) {
+        if (focusTargetTimestamp) {
+          focusRemaining = Math.max(0, Math.round((focusTargetTimestamp - Date.now()) / 1000));
+        }
+        stopFocusInterval();
+        focusTargetTimestamp = null;
+        focusPaused = true;
+      } else {
+        focusPaused = false;
+        startFocusInterval();
+      }
       focusPauseBtn.innerHTML = focusPaused ? '<i class="bi bi-play-fill"></i> Resume' : '<i class="bi bi-pause-fill"></i> Pause';
       focusStatusEl.textContent = focusPaused ? 'Paused — resume when ready.' : "Stay focused! You've got this.";
+      updateFocusRing();
       saveTimerState();
     });
 
     focusResetBtn.addEventListener('click', () => {
-      clearInterval(focusInterval);
+      stopFocusInterval();
+      focusTargetTimestamp = null;
+      focusMinutesAwarded = 0;
       focusRunning = false;
       focusPaused = false;
       focusRemaining = focusTotalSeconds;
@@ -2175,18 +2260,7 @@ document.addEventListener('DOMContentLoaded', () => {
               updateFocusRing();
               focusPauseBtn.innerHTML = '<i class="bi bi-pause-fill"></i> Pause';
               focusStartBtn.innerHTML = '<i class="bi bi-play-fill"></i> Running...';
-              clearInterval(focusInterval);
-              focusInterval = setInterval(() => {
-                if (!focusPaused) {
-                  if (focusRemaining > 0) {
-                    focusRemaining--;
-                    updateFocusRing();
-                    saveTimerState();
-                  } else {
-                    finishFocusSession();
-                  }
-                }
-              }, 1000);
+              startFocusInterval();
             } else {
               finishFocusSession();
             }
